@@ -13,6 +13,7 @@ from core.settings import (
     SettingsManager,
     build_proxy_url,
     mask_secret,
+    normalize_hf_endpoint,
     validate_proxy_host,
     validate_proxy_port,
 )
@@ -450,3 +451,15 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
         assert store.claim_next_queued_job() is None
     finally:
         store.close()
+
+
+
+def test_hugging_face_endpoint_defaults_to_mirror_and_blank_falls_back(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path / "hf_endpoint_app")
+    ws.ensure_runtime_dirs()
+
+    snapshot = SettingsManager(ws).current()
+    assert snapshot.hf_endpoint == "https://hf-mirror.com"
+    assert normalize_hf_endpoint("") == "https://huggingface.co"
+    assert normalize_hf_endpoint("   ") == "https://huggingface.co"
+    assert normalize_hf_endpoint("https://custom-mirror.example/") == "https://custom-mirror.example"
