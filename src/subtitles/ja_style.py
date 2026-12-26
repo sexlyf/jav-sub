@@ -106,8 +106,6 @@ def wrap_ja_subtitle_text(text: str, *, line_max_units: float = 13.0) -> str:
 
 
 def format_ja_cue(text: str, *, line_max_units: float = 13.0) -> str:
-    # Preserve explicit multi-speaker dialogue lines (starting with `—` or `-`) intact.
-    raw_lines = [ln.strip() for ln in str(text or "").replace("\\n", "\n").split("\n") if ln.strip()]
-    if len(raw_lines) == 2 and all(ln.startswith(("—", "―", "-")) for ln in raw_lines):
-        return "\n".join(normalize_ja_subtitle_text(ln) for ln in raw_lines)
-    return wrap_ja_subtitle_text(normalize_ja_subtitle_text(text), line_max_units=line_max_units)
+    """Normalize one source-language cue without inserting visual line wraps."""
+    normalized = normalize_ja_subtitle_text(text)
+    return _collapse_spaces(normalized.replace("\\n", " ").replace("\n", " ")).strip()
