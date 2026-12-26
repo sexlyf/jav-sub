@@ -300,11 +300,13 @@ class WebRuntime:
     ) -> dict[str, Any]:
         """Inspect disk, batch, and active-queue output collisions using the shared output planner."""
         snap = self.settings.current()
+        source_language = "en" if self.settings.active_mode == "en" else "ja"
         plans = plan_batch_outputs(
             input_paths,
             mode=mode,
             output_dir=output_dir,
             target_lang=snap.target_lang,
+            source_language=source_language,
             on_exists="skip",
             active_output_norms=self.store.active_output_srt_norms(),
             active_input_srt_norms=self.store.active_input_srt_norms(),
@@ -354,11 +356,13 @@ class WebRuntime:
             if p.suffix.lower() in SUBTITLE_EXTENSIONS and mode == "ja_only":
                 raise AppError("INVALID_MODE", "导入日文 SRT 仅支持翻译导出（译文或双语模式），无法选择仅日文。")
 
+        source_language = "en" if self.settings.active_mode == "en" else "ja"
         plans = plan_batch_outputs(
             resolved_inputs,
             mode=mode,
             output_dir=output_dir,
             target_lang=snap.target_lang,
+            source_language=source_language,
             on_exists=strategy,
             active_output_norms=self.store.active_output_srt_norms(),
             active_input_srt_norms=self.store.active_input_srt_norms(),
@@ -370,11 +374,7 @@ class WebRuntime:
             if item.skipped or item.resolved_srt is None:
                 skipped_paths.append(str(item.input_path))
                 continue
-            explicit_out = (
-                str(item.resolved_srt)
-                if (item.protected_input_redirected or str(item.resolved_srt).lower() != str(item.base_srt).lower())
-                else ""
-            )
+            explicit_out = str(item.resolved_srt)
             reqs.append(
                 NewJobRequest(
                     video_path=item.input_path,
@@ -557,6 +557,9 @@ class WebRuntime:
             orig_lang = str(job.get("target_lang") or "简体中文")
             orig_kind = str(job.get("job_kind") or "video")
             is_srt_src = orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
+            _, source_archive = load_verified_bilingual_archive(Path(gen_str))
+            source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
+            source_language = str(source_meta.get("source_language") or "ja")
 
             protected_inputs = self.store.active_input_srt_norms()
             if is_srt_src:
@@ -569,10 +572,12 @@ class WebRuntime:
                     mode=mode,
                     target_lang=orig_lang,
                     job_kind="srt" if is_srt_src else "video",
+                    source_language=source_language,
                 )
                 export_policy = "rename"
-            elif mode == orig_mode or (
-                not is_srt_src and mode in ("zh", "bilingual") and orig_mode in ("zh", "bilingual")
+            elif (
+                orig_out.suffix.lower() == (".srt" if mode == "ja_only" else ".ass")
+                and (mode == orig_mode or (not is_srt_src and mode in ("zh", "bilingual") and orig_mode in ("zh", "bilingual")))
             ):
                 target_srt = orig_out
                 export_policy = "overwrite"
@@ -583,6 +588,7 @@ class WebRuntime:
                     mode=mode,
                     target_lang=orig_lang,
                     job_kind="srt" if is_srt_src else "video",
+                    source_language=source_language,
                 )
                 export_policy = "overwrite" if str(target_srt).lower() == str(orig_out).lower() else "rename"
 
@@ -595,6 +601,7 @@ class WebRuntime:
                 mode=mode,
                 target_srt_path=target_srt,
                 target_lang=orig_lang,
+                ass_template=self.settings.current().raw("ASS_TEMPLATE", ""),
                 on_exists=export_policy,
                 protected_norms=protected_inputs,
                 reserved_output_norms=active_outs,
@@ -639,6 +646,9 @@ class WebRuntime:
         orig_lang = str(job.get("target_lang") or snap.target_lang)
         orig_kind = str(job.get("job_kind") or "video")
         is_srt_src = orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
+        _, source_archive = load_verified_bilingual_archive(Path(gen_str))
+        source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
+        source_language = str(source_meta.get("source_language") or "ja")
 
         default_for_orig = compute_output_srt_path(
             orig_video,
@@ -646,6 +656,7 @@ class WebRuntime:
             mode=orig_mode,
             target_lang=orig_lang,
             job_kind="srt" if is_srt_src else "video",
+            source_language=source_language,
         )
         was_custom_out = str(orig_out).lower() != str(default_for_orig).lower()
 
@@ -659,6 +670,7 @@ class WebRuntime:
                     mode=eff_mode,
                     target_lang=snap.target_lang,
                     job_kind="srt" if is_srt_src else "video",
+                    source_language=source_language,
                 )
             )
         else:
@@ -668,6 +680,7 @@ class WebRuntime:
                 mode=eff_mode,
                 target_lang=snap.target_lang,
                 job_kind="srt" if is_srt_src else "video",
+                source_language=source_language,
             )
 
         protected_inputs = self.store.active_input_srt_norms()

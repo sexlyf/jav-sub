@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from core.paths import WorkspacePaths, default_paths, write_json_atomic
+from subtitles.ass import DEFAULT_ASS_TEMPLATE
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +153,8 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec("TRANSLATION_BATCH_MAX_SOURCE_CHARS", "int", "6000", minimum=400, maximum=30000),
     SettingSpec("TRANSLATION_MAX_WORKERS", "int", "4", minimum=1, maximum=64, ui_writable=True),
     SettingSpec("TRANSLATION_MAX_TOKENS", "int", "65536", minimum=512, maximum=262144),
-    SettingSpec("TARGET_LANG", "text", "简体中文", ui_writable=True),
+    SettingSpec("TARGET_LANG", "text", "简体中文"),
+    SettingSpec("ASS_TEMPLATE", "text", DEFAULT_ASS_TEMPLATE, maximum=20000, ui_writable=True),
     SettingSpec(
         "TRANSLATION_STYLE",
         "text",

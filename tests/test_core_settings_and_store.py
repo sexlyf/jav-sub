@@ -497,3 +497,11 @@ def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_pat
     assert reloaded.active_mode == "en"
     assert reloaded.current().translation_style == "英文模式风格"
 
+def test_subtitle_output_extensions_follow_mode_and_source_language(tmp_path: Path) -> None:
+    from core.store import compute_output_srt_path
+
+    video = tmp_path / "sample.mp4"
+    assert compute_output_srt_path(video, mode="zh").name == "sample.ass"
+    assert compute_output_srt_path(video, mode="bilingual").name == "sample.ass"
+    assert compute_output_srt_path(video, mode="ja_only", source_language="ja").name == "sample.ja.srt"
+    assert compute_output_srt_path(video, mode="ja_only", source_language="en").name == "sample.en.srt"

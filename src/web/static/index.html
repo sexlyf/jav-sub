@@ -68,13 +68,14 @@
           <div class="field">
             <span class="field-label">字幕输出</span>
             <div class="segmented" id="mode-segmented" role="tablist" aria-label="字幕输出模式">
+              <button class="seg-btn" type="button" data-mode="zh" role="tab" aria-selected="false">简体中文</button>
               <button class="seg-btn is-active" type="button" data-mode="bilingual" role="tab" aria-selected="true">双语（原文 + 简体中文）</button>
-              <button class="seg-btn" type="button" data-mode="ja_only" role="tab" aria-selected="false">仅原文</button>
+              <button class="seg-btn" type="button" data-mode="ja_only" role="tab" aria-selected="false">仅日文</button>
             </div>
             <select id="r-mode" hidden aria-hidden="true" tabindex="-1">
-              <option value="zh">简体中文（兼容旧任务）</option>
+              <option value="zh">简体中文</option>
               <option value="bilingual" selected>双语（原文 + 简体中文）</option>
-              <option value="ja_only">仅原文（不翻译）</option>
+              <option value="ja_only">仅日文（不翻译）</option>
             </select>
           </div>
 
@@ -239,10 +240,6 @@
                 </label>
               </div>
 
-              <select id="api-target-lang" hidden aria-hidden="true" tabindex="-1">
-                <option value="简体中文" selected>简体中文</option>
-              </select>
-
               <div class="field" id="translation-style-field">
                 <label class="field-label" for="api-style-preset">翻译风格</label>
                 <div class="style-picker-row">
@@ -298,6 +295,12 @@
                   <textarea id="api-glossary" rows="3" placeholder="例：田中-Tanaka&#10;支持合并：词1/词2-译文"></textarea>
                   <span class="hint-text">优先级高于默认部位译词。</span>
                 </label>
+              </div>
+
+              <div class="field" id="ass-template-field">
+                <label class="field-label" for="ass-template">ASS 排头模板（CN / JP / EN）</label>
+                <textarea id="ass-template" rows="12" maxlength="20000" spellcheck="false" placeholder="粘贴包含 CN、JP、EN 三套样式的 ASS 排头模板"></textarea>
+                <span class="hint-text">双语字幕使用两个独立事件：上方原文、下方简体中文。缺少必需区段、字段或样式时将拒绝保存。可直接使用内置示例模板。</span>
               </div>
 
               <button class="btn btn-secondary btn-block" id="btn-save-translation" type="button">保存翻译设置</button>

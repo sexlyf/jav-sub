@@ -53,18 +53,24 @@ export function syncSegmentedModeUi(modeValue) {
   }
 }
 
-export function syncSubtitleModeLabels(targetLang) {
+export function syncSubtitleModeLabels(_targetLang = '简体中文') {
   const modeSelect = byId('r-mode');
-  if (!modeSelect) return;
-  const lang = (targetLang || '简体中文').trim() || '简体中文';
-  const optZh = modeSelect.querySelector('option[value="zh"]');
-  const optBi = modeSelect.querySelector('option[value="bilingual"]');
-  if (optZh) optZh.textContent = lang;
-  if (optBi) optBi.textContent = `双语（原文 + ${lang}）`;
+  const activeMode = byId('active-mode-select')?.value || 'ja';
+  const sourceLabel = activeMode === 'en' ? '英文' : '日文';
+  const optZh = modeSelect?.querySelector('option[value="zh"]');
+  const optBi = modeSelect?.querySelector('option[value="bilingual"]');
+  const optSource = modeSelect?.querySelector('option[value="ja_only"]');
+  if (optZh) optZh.textContent = '简体中文';
+  if (optBi) optBi.textContent = `双语（${sourceLabel} + 简体中文）`;
+  if (optSource) optSource.textContent = `仅${sourceLabel}（不翻译）`;
   const seg = byId('mode-segmented');
   if (seg && typeof seg.querySelector === 'function') {
-    const segZh = seg.querySelector('[data-mode="zh"]');
-    if (segZh) segZh.textContent = lang;
+    const zh = seg.querySelector('[data-mode="zh"]');
+    const bi = seg.querySelector('[data-mode="bilingual"]');
+    const source = seg.querySelector('[data-mode="ja_only"]');
+    if (zh) zh.textContent = '简体中文';
+    if (bi) bi.textContent = `双语（${sourceLabel} + 简体中文）`;
+    if (source) source.textContent = `仅${sourceLabel}`;
   }
 }
 
@@ -81,7 +87,7 @@ export function loadFormPreferences() {
     const modeEl = byId('r-mode');
     const outDirEl = byId('f-output-dir');
     if (modeEl && ['zh', 'bilingual', 'ja_only'].includes(prefs.mode)) {
-      modeEl.value = prefs.mode === 'zh' ? 'bilingual' : prefs.mode;
+      modeEl.value = prefs.mode;
       syncSegmentedModeUi(modeEl.value);
     }
     if (outDirEl && typeof prefs.outputDir === 'string') {
@@ -205,7 +211,7 @@ export function initSettingsController() {
   const modelPreview = byId('api-model-preview');
   const btnFetchModels = byId('btn-fetch-models');
   const workersInput = byId('t-translation-max-workers');
-  const targetLangSel = byId('api-target-lang');
+  const assTemplateInput = byId('ass-template');
   const stylePresetSel = byId('api-style-preset');
   const btnToggleStyleTune = byId('btn-toggle-style-tune');
   const styleTuneDot = byId('style-tune-dot');
@@ -258,8 +264,7 @@ export function initSettingsController() {
       return;
     }
     const engineLabel = backendSel.value === 'openai' ? 'API' : '本地';
-    const langMap = { '简体中文': '简中', '繁體中文': '繁中', English: 'EN' };
-    const langShort = langMap[targetLangSel.value] || targetLangSel.value || '简中';
+    const langShort = '简中';
     translationSummaryTag.textContent = filterOn
       ? `${engineLabel} · ${langShort} · 过滤`
       : `${engineLabel} · ${langShort}`;
@@ -292,7 +297,7 @@ export function initSettingsController() {
   }
 
   function syncStyleUi() {
-    const isZh = isChineseTargetLang(targetLangSel.value);
+    const isZh = true;
     termsField.hidden = !isZh;
     const normStyle = normalizeStyleText(styleInput.value);
     const male = termMaleInput.value.trim();
@@ -309,7 +314,7 @@ export function initSettingsController() {
     { el: baseUrlInput, key: 'OPENAI_COMPATIBILITY_BASE_URL', load: (d) => d.base_url || 'https://openrouter.ai/api/v1' },
     { el: modelInput, key: 'LLM_MODEL_NAME', load: (d) => d.model || '', afterLoad: (d) => { modelInput.disabled = !d.has_api_key && !d.model; } },
     { el: workersInput, key: 'TRANSLATION_MAX_WORKERS', load: (d) => String(d.max_workers || 4), read: (el) => Math.max(1, Math.min(64, Number(el.value || 4))) },
-    { el: targetLangSel, key: 'TARGET_LANG', load: () => '简体中文', read: () => '简体中文', afterLoad: () => syncSubtitleModeLabels('简体中文') },
+    { el: assTemplateInput, key: 'ASS_TEMPLATE', load: (d) => d.ass_template || d.default_ass_template || '' },
     { el: styleInput, key: 'TRANSLATION_STYLE', load: (d) => d.translation_style ?? '', afterLoad: () => { stylePresetSel.value = resolveStylePreset(styleInput.value); }, styleField: true },
     { el: termMaleInput, key: 'TRANSLATION_TERM_MALE', load: (d) => d.term_male ?? DEFAULT_TERM_MALE, styleField: true },
     { el: termFemaleInput, key: 'TRANSLATION_TERM_FEMALE', load: (d) => d.term_female ?? DEFAULT_TERM_FEMALE, styleField: true },
@@ -359,7 +364,7 @@ export function initSettingsController() {
     styleInput.value = '';
     stylePresetSel.value = 'default';
     dirtyFields.add('api-translation-style');
-    if (isChineseTargetLang(targetLangSel.value)) {
+    if (isChineseTargetLang('简体中文')) {
       termMaleInput.value = DEFAULT_TERM_MALE;
       termFemaleInput.value = DEFAULT_TERM_FEMALE;
       dirtyFields.add('api-term-male');
@@ -384,6 +389,7 @@ export function initSettingsController() {
         dirtyFields.clear();
         applyLoadedSettings(data);
         activeModeSel.dataset.current = data.active_mode || nextMode;
+        syncSubtitleModeLabels();
         await refreshModelRequirements(true);
         showToast('已切换识别模式，各模式设置独立保存', 'ok');
       } catch (err) {
@@ -396,11 +402,7 @@ export function initSettingsController() {
   }
 
   backendSel.addEventListener('change', syncBackendVisibility);
-  targetLangSel.addEventListener('change', () => {
-    syncSubtitleModeLabels(targetLangSel.value);
-    syncTranslationSummary();
-    syncStyleUi();
-  });
+  syncSubtitleModeLabels();
   if (modeSel) {
     modeSel.addEventListener('change', syncTranslationSummary);
   }
@@ -562,6 +564,7 @@ export function initSettingsController() {
     }
     apiKeyPreview.textContent = data.has_api_key ? `当前已保存密钥：${data.api_key_preview}` : '尚未保存密钥';
     modelPreview.textContent = data.model ? `当前模型：${data.model}` : '';
+    syncSubtitleModeLabels();
     syncStyleUi();
 
     if (!savingFilterVoc) {
@@ -575,6 +578,7 @@ export function initSettingsController() {
       proxyEnabled.checked = Boolean(data.proxy_enabled);
       updateProxyUiState();
     }
+    syncSubtitleModeLabels();
     syncTranslationSummary();
     syncDirtyUi();
   }

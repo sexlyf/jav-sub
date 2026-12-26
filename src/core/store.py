@@ -39,6 +39,7 @@ def compute_output_srt_path(
     mode: str = "zh",
     target_lang: str = "简体中文",
     job_kind: str = "video",
+    source_language: str = "ja",
 ) -> Path:
     src = Path(video_path).expanduser().resolve()
     target_dir = (
@@ -48,21 +49,19 @@ def compute_output_srt_path(
     )
     is_srt_source = job_kind == "srt" or src.suffix.lower() == ".srt"
     base_stem = src.stem
-    if is_srt_source and base_stem.lower().endswith(".ja") and len(base_stem) > 3:
+    if is_srt_source and base_stem.lower().endswith((".ja", ".en")) and len(base_stem) > 3:
         base_stem = base_stem[:-3]
 
-    suffix = ".ja.srt" if mode == "ja_only" else ".srt"
+    suffix = (".en.srt" if source_language == "en" else ".ja.srt") if mode == "ja_only" else ".ass"
     candidate = (target_dir / f"{base_stem}{suffix}").resolve()
     # Never overwrite an input `.srt` file in-place when translating it.
     if is_srt_source and str(candidate).lower() == str(src).lower():
         if mode == "bilingual":
-            safe_suffix = ".bilingual.srt"
+            safe_suffix = ".bilingual.ass"
         elif mode == "ja_only":
-            safe_suffix = ".ja.srt"
-        elif str(target_lang or "").strip().lower() == "english":
-            safe_suffix = ".en.srt"
+            safe_suffix = ".en.out.srt" if source_language == "en" else ".ja.out.srt"
         else:
-            safe_suffix = ".zh.srt"
+            safe_suffix = ".zh.ass"
         candidate = (target_dir / f"{base_stem}{safe_suffix}").resolve()
         if str(candidate).lower() == str(src).lower():
             candidate = (target_dir / f"{base_stem}.translated.srt").resolve()
@@ -74,8 +73,8 @@ def compute_unique_output_srt_path(base_path: Path, reserved_norms: set[str] | N
     resolved = Path(base_path).expanduser().resolve()
     reserved = reserved_norms if reserved_norms is not None else set()
     name = resolved.name
-    if name.lower().endswith(".ja.srt") and len(name) > 7:
-        stem, ext = name[:-7], name[-7:]
+    if name.lower().endswith((".ja.srt", ".en.srt")) and len(name) > 7:
+        stem, ext = name.rsplit(".", 2)[0], "." + ".".join(name.rsplit(".", 2)[1:])
     else:
         stem, ext = resolved.stem, resolved.suffix or ".srt"
 
@@ -94,6 +93,7 @@ def _redirect_away_from_protected(
     *,
     mode: str,
     target_lang: str,
+    source_language: str = "ja",
     protected_norms: set[str],
 ) -> Path:
     """Choose a safe sibling output path that never collides with any protected input `.srt`."""
@@ -102,19 +102,17 @@ def _redirect_away_from_protected(
         return resolved
 
     name = resolved.name
-    if name.lower().endswith(".ja.srt") and len(name) > 7:
-        stem = name[:-7]
+    if name.lower().endswith((".ja.srt", ".en.srt")) and len(name) > 7:
+        stem = name.rsplit(".", 2)[0]
     else:
         stem = resolved.stem
 
     if mode == "bilingual":
-        alt_suffixes = (".bilingual.srt", ".translated.srt")
+        alt_suffixes = (".bilingual.ass", ".translated.ass")
     elif mode == "ja_only":
-        alt_suffixes = (".ja.srt", ".out.ja.srt")
-    elif str(target_lang or "").strip().lower() == "english":
-        alt_suffixes = (".en.srt", ".translated.srt")
+        alt_suffixes = ((".en.out.srt", ".out.en.srt") if source_language == "en" else (".ja.out.srt", ".out.ja.srt"))
     else:
-        alt_suffixes = (".zh.srt", ".translated.srt")
+        alt_suffixes = (".zh.ass", ".translated.ass")
 
     for suf in alt_suffixes:
         cand = resolved.with_name(f"{stem}{suf}").resolve()
@@ -141,6 +139,7 @@ def plan_batch_outputs(
     mode: str,
     output_dir: str = "",
     target_lang: str = "简体中文",
+    source_language: str = "ja",
     on_exists: str = "overwrite",
     active_output_norms: set[str] | None = None,
     active_input_srt_norms: set[str] | None = None,
@@ -171,11 +170,13 @@ def plan_batch_outputs(
             mode=mode,
             target_lang=target_lang,
             job_kind=kind,
+            source_language=source_language,
         )
         base_srt = _redirect_away_from_protected(
             raw_base,
             mode=mode,
             target_lang=target_lang,
+            source_language=source_language,
             protected_norms=protected_inputs,
         )
         redirected = str(base_srt).lower() != str(raw_base).lower()

@@ -214,6 +214,7 @@ class PipelineRunner:
                         exported_path, cue_count = export_verified_generation(
                             existing_gen,
                             target_srt_path,
+                            ass_template=snapshot.raw("ASS_TEMPLATE", ""),
                             on_exists=on_exists,
                             protected_norms=_protected_input_norms(),
                             reserved_output_norms=self.store.active_output_srt_norms(exclude_job_id=job_id),
@@ -269,9 +270,15 @@ class PipelineRunner:
                         duration_s=elapsed,
                     )
 
+            source_language = "en" if str(snapshot.raw("ASR_MODEL_REPO", "")).lower().startswith("mrom1/") else "ja"
+            if job_kind == "retranslate" and source_gen_str:
+                _source_manifest, source_archive = load_verified_bilingual_archive(Path(source_gen_str))
+                source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
+                source_language = str(source_meta.get("source_language") or source_language)
             publish_meta: dict[str, Any] = {
                 "job_kind": job_kind,
                 "backend": "none" if skip_translation else snapshot.translation_backend,
+                "source_language": source_language,
             }
 
             if job_kind == "retranslate":
@@ -424,6 +431,8 @@ class PipelineRunner:
                 target_srt_path=target_srt_path,
                 mode=mode,
                 target_lang=snapshot.target_lang,
+                ass_template=snapshot.raw("ASS_TEMPLATE", ""),
+                source_language=source_language,
                 cues=cues,
                 translations=translations,
                 run_log_path=run_log_path,

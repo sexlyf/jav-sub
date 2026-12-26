@@ -19,6 +19,7 @@ from core.paths import (
     write_bytes_atomic,
     write_json_atomic,
 )
+from subtitles.ass import DEFAULT_ASS_TEMPLATE, render_ass
 from subtitles.srt import build_srt_and_bilingual_records, write_bilingual_sidecar, write_srt_file
 
 GENERATION_MANIFEST_SCHEMA = "output_generation_v2"
@@ -139,8 +140,9 @@ def extract_source_cues_from_archive(gen_dir: Path) -> tuple[list[dict[str, Any]
 
 def _split_numbered_stem(base_path: Path) -> tuple[str, int, str]:
     name = base_path.name
-    if name.lower().endswith(".ja.srt") and len(name) > 7:
-        stem, ext = name[:-7], name[-7:]
+    if name.lower().endswith((".ja.srt", ".en.srt")) and len(name) > 7:
+        stem = name.rsplit(".", 2)[0]
+        ext = "." + ".".join(name.rsplit(".", 2)[1:])
     else:
         stem, ext = base_path.stem, base_path.suffix or ".srt"
     if "." in stem:
@@ -260,6 +262,7 @@ def reexport_from_generation(
     mode: str,
     target_srt_path: Path,
     target_lang: str | None = None,
+    ass_template: str = DEFAULT_ASS_TEMPLATE,
     on_exists: str = "overwrite",
     protected_norms: set[str] | None = None,
     reserved_output_norms: set[str] | None = None,
@@ -300,11 +303,20 @@ def reexport_from_generation(
         None if mode == "ja_only" else translations,
         mode=mode,
         target_lang=eff_lang,
+        source_language=str(meta.get("source_language") or "ja"),
     )
-    exported_cues = sum(1 for r in records if r.get("exported"))
+    if mode == "ja_only":
+        subtitle_content = srt_content
+        exported_cues = sum(1 for r in records if r.get("exported"))
+    else:
+        subtitle_content, exported_cues = render_ass(
+            cues, translations, mode=mode,
+            source_language=str(meta.get("source_language") or "ja"),
+            template=ass_template,
+        )
     try:
         actual_dest = write_srt_with_policy(
-            srt_content.encode("utf-8"),
+            subtitle_content.encode("utf-8"),
             target_srt_path,
             on_exists=on_exists,
             run_id="reexport",
@@ -322,6 +334,7 @@ def export_verified_generation(
     gen_dir: Path,
     target_srt_path: Path,
     *,
+    ass_template: str = "",
     on_exists: str = "overwrite",
     protected_norms: set[str] | None = None,
     reserved_output_norms: set[str] | None = None,
@@ -329,7 +342,13 @@ def export_verified_generation(
     manifest = verify_generation_dir(gen_dir)
     if manifest is None:
         raise AppError("CORRUPT_GENERATION", "已保存的正式产物校验失败或已被删除，无法直接重导出。")
-    srt_name = str(manifest.get("srt_filename") or "")
+    srt_name = str(manifest.get("subtitle_filename") or manifest.get("srt_filename") or "")
+    if str(manifest.get("mode") or "") in ("zh", "bilingual") and srt_name.lower().endswith(".srt"):
+        return reexport_from_generation(
+            gen_dir, mode=str(manifest.get("mode")), target_srt_path=target_srt_path,
+            ass_template=ass_template, on_exists=on_exists,
+            protected_norms=protected_norms, reserved_output_norms=reserved_output_norms,
+        )
     files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
     staged_srt = Path(gen_dir) / srt_name
     if not _is_safe_archive_member_name(srt_name) or srt_name not in files or not staged_srt.is_file():
@@ -359,6 +378,8 @@ def publish_job_outputs(
     target_srt_path: Path,
     mode: str,
     target_lang: str,
+    ass_template: str = "",
+    source_language: str = "ja",
     cues: list[dict[str, Any]],
     translations: list[str] | None,
     run_log_path: Path | None,
@@ -368,12 +389,15 @@ def publish_job_outputs(
     reserved_output_norms: set[str] | None = None,
 ) -> PublishedOutput:
     srt_content, records = build_srt_and_bilingual_records(
-        cues,
-        translations,
-        mode=mode,
-        target_lang=target_lang,
+        cues, translations, mode=mode, target_lang=target_lang, source_language=source_language,
     )
-    exported_cues = sum(1 for r in records if r.get("exported"))
+    if mode == "ja_only":
+        subtitle_content = srt_content
+        exported_cues = sum(1 for r in records if r.get("exported"))
+    else:
+        subtitle_content, exported_cues = render_ass(
+            cues, translations, mode=mode, source_language=source_language, template=ass_template,
+        )
     degraded_meta = (metadata or {}).get("asr_degraded_ranges")
     if exported_cues == 0 and isinstance(degraded_meta, list) and any(
         isinstance(r, dict) and bool(r.get("empty")) for r in degraded_meta
@@ -392,8 +416,9 @@ def publish_job_outputs(
     stage_dir.mkdir(parents=True, exist_ok=True)
 
     stem = video_path.stem
-    default_srt_name = f"{stem}.ja.srt" if mode == "ja_only" else f"{stem}.srt"
-    srt_filename = target_srt_path.name if target_srt_path.name.lower().endswith(".srt") else default_srt_name
+    extension = ".srt" if mode == "ja_only" else ".ass"
+    default_srt_name = f"{stem}.ja.srt" if mode == "ja_only" else f"{stem}{extension}"
+    srt_filename = target_srt_path.name if target_srt_path.suffix.lower() == extension else default_srt_name
     bilingual_filename = f"{stem}.bilingual.json"
     log_filename = f"{stem}.run.log"
     has_translation = any(bool(str(r.get("translation") or "").strip()) for r in records)
@@ -401,7 +426,7 @@ def publish_job_outputs(
     try:
         staged_srt = stage_dir / srt_filename
         staged_bilingual = stage_dir / bilingual_filename
-        write_srt_file(staged_srt, srt_content)
+        write_srt_file(staged_srt, subtitle_content)
         write_bilingual_sidecar(
             staged_bilingual,
             records,
@@ -432,6 +457,7 @@ def publish_job_outputs(
             "target_lang": target_lang,
             "has_translation": has_translation,
             "srt_filename": srt_filename,
+            "subtitle_filename": srt_filename,
             "bilingual_filename": bilingual_filename,
             "cue_count": exported_cues,
             "files": file_hashes,

@@ -36,6 +36,8 @@ from asr.moss_spec import (
 from asr.worker import has_boundary_speech, reconcile_seam_segments, transcribe_audio_with_bisect
 from core.paths import WorkspacePaths
 from core.settings import SettingsManager
+from subtitles.ass import DEFAULT_ASS_TEMPLATE, render_ass, validate_ass_template
+from subtitles.en_style import format_en_cue
 from subtitles.ja_style import format_ja_cue
 from subtitles.planner import plan_source_cues
 from subtitles.srt import build_srt_and_bilingual_records
@@ -190,6 +192,32 @@ def test_netflix_ja_and_zh_formatting_and_srt_export():
     assert "00:00:00,500 --> 00:00:02,500" in srt_text
     assert "おはよう\n早上好" in srt_text
     assert len(records) == 1 and records[0]["exported"] is True
+
+
+def test_english_subtitle_punctuation_and_ass_template_rendering() -> None:
+    assert format_en_cue("Hey, Daddy. I'm happy, you know?") == "Hey Daddy I'm happy you know?"
+    assert format_en_cue("Wait... really; yes!") == "Wait really yes!"
+
+    cues = [{"start": 5.25, "end": 6.87, "text": "Hey, Daddy."}]
+    bilingual, count = render_ass(
+        cues, ["你好，爸爸。"], mode="bilingual", source_language="en", template=DEFAULT_ASS_TEMPLATE
+    )
+    dialogue = [line for line in bilingual.splitlines() if line.startswith("Dialogue:")]
+    assert count == 1
+    assert len(dialogue) == 2
+    assert ",EN,," in dialogue[0] and "{\\an8}Hey Daddy" in dialogue[0]
+    assert ",CN,," in dialogue[1] and "{\\an2}你好 爸爸" in dialogue[1]
+    assert dialogue[0].split(",")[1:3] == dialogue[1].split(",")[1:3]
+
+    chinese, count = render_ass(
+        cues, ["你好，爸爸。"], mode="zh", source_language="en", template=DEFAULT_ASS_TEMPLATE
+    )
+    assert count == 1
+    assert len([line for line in chinese.splitlines() if line.startswith("Dialogue:")]) == 1
+    assert ",CN,," in chinese
+
+    with pytest.raises(Exception, match="缺少 EN 样式"):
+        validate_ass_template(DEFAULT_ASS_TEMPLATE.replace("Style: EN,Arial,20,", "Style: XX,Arial,20,"))
 
 
 def test_moss_parser_drops_multilingual_event_loops_and_detects_loops() -> None:

@@ -232,7 +232,7 @@ function formatJobMetaLabel(job) {
       : job.job_kind === 'retranslate'
         ? '重译 · '
         : '';
-  if (job.mode === 'ja_only') return `${kindPrefix}仅日文`;
+  if (job.mode === 'ja_only') return `${kindPrefix}仅原文`;
   const modeLabel = job.mode === 'bilingual' ? '双语' : (job.target_lang || '译文');
   const backendLabel = job.backend === 'openai' ? 'API' : '本地';
   return `${kindPrefix}${modeLabel} · ${backendLabel}`;
