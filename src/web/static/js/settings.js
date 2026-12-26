@@ -532,7 +532,7 @@ export function initSettingsController() {
     apiKeyInput.value = '';
     applyLoadedSettings(data);
     await refreshModelRequirements(false);
-    if (notify) showToast('翻译设置已保存', 'ok');
+    if (notify) showToast('设置已保存', 'ok');
   }
 
   btnSave.addEventListener('click', async () => {

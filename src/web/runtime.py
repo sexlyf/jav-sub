@@ -631,6 +631,9 @@ class WebRuntime:
             gen_str = str(job.get("generation_dir") or "").strip()
             if not gen_str or verify_generation_dir(Path(gen_str)) is None:
                 raise AppError("CORRUPT_GENERATION", "该任务内部归档已被清理或校验失败，无法重新翻译。")
+            _, source_archive = load_verified_bilingual_archive(Path(gen_str))
+            source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
+            source_language = str(source_meta.get("source_language") or "ja")
 
         orig_mode = str(job["mode"])
         eff_mode = str(mode or "").strip()
@@ -646,10 +649,6 @@ class WebRuntime:
         orig_lang = str(job.get("target_lang") or snap.target_lang)
         orig_kind = str(job.get("job_kind") or "video")
         is_srt_src = orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
-        _, source_archive = load_verified_bilingual_archive(Path(gen_str))
-        source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
-        source_language = str(source_meta.get("source_language") or "ja")
-
         default_for_orig = compute_output_srt_path(
             orig_video,
             orig_out_dir,
