@@ -1,0 +1,57 @@
+[project]
+name = "jav-sub"
+version = "1.1.9"
+requires-python = ">3.14"
+dependencies = [
+    "fastapi",
+    "filelock",
+    "huggingface-hub>=1.29",
+    "httpx[socks]",
+    "numpy",
+    "opencc-python-reimplemented",
+    "psutil",
+    "pywebview",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "pyinstaller",
+    "pytest",
+    "ruff==0.17.4",
+    "websockets",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src"]
+addopts = [
+    "-p",
+    "no:cacheprovider",
+]
+markers = [
+    "e2e: end-to-end browser and localhost socket tests",
+]
+filterwarnings = [
+    "error::pytest.PytestUnhandledThreadExceptionWarning",
+    "error::pytest.PytestUnraisableExceptionWarning",
+]
+norecursedirs = [
+    ".venv",
+    ".python",
+    ".pytest_cache",
+    "__pycache__",
+    "dev",
+    "cache",
+    "config",
+    "logs",
+    "models",
+    "outputs",
+]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["F", "E9", "E711", "E712", "E721", "E722", "B", "RUF006", "RUF043"]
+ignore = ["B905"]

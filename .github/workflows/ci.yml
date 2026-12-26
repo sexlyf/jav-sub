@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  windows:
+    name: Windows checks
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONDONTWRITEBYTECODE: '1'
+      CUDA_VISIBLE_DEVICES: ''
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_TOKEN: ''
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.13.7'
+          python-version: '3.14.6'
+          enable-cache: false
+
+      - name: Set up Node for frontend checks
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Verify the Windows MOSS GGML runtime ABI
+        run: >-
+          uv run --no-sync python -c
+          "import ctypes, importlib.util, sys;
+          assert sys.platform == 'win32';
+          banned = [m for m in ('torch', 'torchcodec', 'transformers', 'accelerate')
+          if importlib.util.find_spec(m) is not None];
+          assert not banned, f'Unexpected heavy deps in uv.lock: {banned}';
+          sys.path.insert(0, 'src');
+          from asr import moss_ggml_engine, moss_mel, moss_spec;
+          assert ctypes.sizeof(moss_ggml_engine.LlamaModelParams) == 80;
+          assert ctypes.sizeof(moss_ggml_engine.LlamaContextParams) == 176;
+          print('MOSS GGML runtime OK, ABI', moss_ggml_engine.PINNED_LLAMACPP_ABI_TAG,
+          'repo', moss_spec.DEFAULT_ASR_MODEL_REPO)"
+
+      - name: Lint Python source
+        run: uv run --no-sync ruff check --no-cache src tests packaging bootstrap.py launcher.py
+
+      - name: Check JavaScript and PowerShell syntax
+        run: |
+          $jsFiles = @(Get-ChildItem src/web/static/js -Filter *.js) + @(Get-ChildItem tests/web/js -Filter *.cjs) + @(Get-ChildItem tests/web/js -Filter *.mjs)
+          foreach ($file in $jsFiles) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          node tests/web/js/proxy_settings.cjs src/web/static/js/settings.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/web/js/jobs_state.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in Get-ChildItem packaging -Filter *.ps1 -Recurse) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $file.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count) { throw ($errors.Message -join "`n") }
+          }
+          $buildSetupBytes = [IO.File]::ReadAllBytes('packaging/build_setup.ps1')
+          if ($buildSetupBytes | Where-Object { $_ -gt 127 }) {
+            throw 'packaging/build_setup.ps1 must remain ASCII-only'
+          }
+
+      - name: Smoke-build setup launcher executable
+        run: |
+          uv run --no-sync python -m PyInstaller --noconfirm --distpath tmp/ci/setup-dist --workpath tmp/ci/setup-build packaging/jav-sub-setup.spec
+          & tmp/ci/setup-dist/jav-sub.exe --help | Out-Null
+
+      - name: Run regression tests
+        run: |
+          New-Item -ItemType Directory -Force tmp/ci | Out-Null
+          uv run --no-sync python -m pytest -q -ra --durations=15 --basetemp=tmp/ci/pt --junitxml=tmp/ci/pytest-results.xml
+
+      - name: Retain test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-test-results
+          path: tmp/ci/pytest-results.xml
+          retention-days: 7
+          if-no-files-found: ignore

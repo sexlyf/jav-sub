@@ -1,0 +1,48 @@
+# Local configuration and Python environments
+/config/
+.env
+.env.*
+.venv/
+/.python/
+
+# Python and tool caches
+__pycache__/
+.uv-cache/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Runtime state, outputs, logs, and models
+/logs/
+/outputs/
+/cache/
+tmp/*
+!tmp/.gitkeep
+models/*
+!models/README.md
+
+# Media and subtitle files
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.m4v
+*.webm
+*.ts
+*.m2ts
+*.wmv
+*.srt
+*.ass
+
+# Packaging and build outputs
+build/
+dist/
+/*.spec
+*.7z
+*.7z.*
+*.zip
+*.rar
+*.tar
+*.tar.*
