@@ -35,7 +35,7 @@
 
 ### 下载慢或连接失败
 
-首次启动时程序会测速并询问是否配置代理。安装完成后，也可在控制台左侧展开 **网络代理**，选择 `http`、`https` 或 `socks5`，填写主机与端口后开启开关，点击 **测试连接** 验证 Hugging Face 连通性；如需使用 Hugging Face 镜像站，可在 `config/config.json` 中设置 `HF_ENDPOINT`。启动时也可直接通过命令行传入代理：
+首次启动时程序会测速并询问是否配置代理。安装完成后，也可在控制台左侧展开 **网络代理**，选择 `http`、`https` 或 `socks5`，填写主机与端口后开启开关，点击 **测试连接** 验证 Hugging Face 连通性。模型下载默认使用 `https://hf-mirror.com`；如需更换镜像，可在控制台设置或 `config/config.json` 中修改 `HF_ENDPOINT`，清空该项则回退到官方地址 `https://huggingface.co`。启动时也可直接通过命令行传入代理：
 
 ```powershell
 .\jav-sub-cli.cmd --proxy http://127.0.0.1:7890
