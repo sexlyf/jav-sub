@@ -23,14 +23,19 @@
 
       <div class="sidebar-scroll">
         <section class="group-card" id="section-mode">
-          <label class="field">
+          <div class="field">
             <span class="field-label">识别模式</span>
-            <select id="active-mode-select">
+            <div class="segmented" id="active-mode-segmented" role="tablist" aria-label="识别模式">
+              <button class="seg-btn is-active" type="button" data-active-mode="ja" role="tab" aria-selected="true">日语</button>
+              <button class="seg-btn" type="button" data-active-mode="en" role="tab" aria-selected="false">英文</button>
+              <button class="seg-btn" type="button" data-active-mode="anime" role="tab" aria-selected="false">动漫</button>
+            </div>
+            <select id="active-mode-select" hidden aria-hidden="true" tabindex="-1">
               <option value="ja">日语</option>
               <option value="en">英文</option>
               <option value="anime">动漫</option>
             </select>
-          </label>
+          </div>
         </section>
 
         <!-- 1. Video & Subtitle Output -->
