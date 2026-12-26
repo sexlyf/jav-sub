@@ -166,7 +166,7 @@ def test_moss_segment_sentence_and_clause_planner_splits_long_turns_and_dual_spe
 
 def test_netflix_ja_and_zh_formatting_and_srt_export():
     ja_out = format_ja_cue("ちょっと待って...本当に、行くの?!")
-    assert "…" in ja_out
+    assert "…" not in ja_out
     assert "。" not in ja_out and "、" not in ja_out and "?!" not in ja_out
     assert "\\n" not in ja_out and "ちょっと待って" in ja_out and "本当に" in ja_out
 
