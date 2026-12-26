@@ -190,6 +190,8 @@ def test_netflix_ja_and_zh_formatting_and_srt_export():
     assert "00:00:00,500 --> 00:00:02,500" in srt_text
     assert "おはよう\\n早上好" in srt_text
     assert len(records) == 1 and records[0]["exported"] is True
+
+
 def test_moss_parser_drops_multilingual_event_loops_and_detects_loops() -> None:
     music_loop = "".join(
         f"[{111.98 + i * 0.06:.2f}][音楽][{112.04 + i * 0.06:.2f}]"
