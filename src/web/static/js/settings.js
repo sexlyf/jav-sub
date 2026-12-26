@@ -61,7 +61,7 @@ export function syncSubtitleModeLabels(_targetLang = '简体中文') {
   const optBi = modeSelect?.querySelector('option[value="bilingual"]');
   const optSource = modeSelect?.querySelector('option[value="ja_only"]');
   if (optZh) optZh.textContent = '简体中文';
-  if (optBi) optBi.textContent = `双语（${sourceLabel} + 简体中文）`;
+  if (optBi) optBi.textContent = '双语';
   if (optSource) optSource.textContent = `仅${sourceLabel}（不翻译）`;
   const seg = byId('mode-segmented');
   if (seg && typeof seg.querySelector === 'function') {
@@ -69,7 +69,7 @@ export function syncSubtitleModeLabels(_targetLang = '简体中文') {
     const bi = seg.querySelector('[data-mode="bilingual"]');
     const source = seg.querySelector('[data-mode="ja_only"]');
     if (zh) zh.textContent = '简体中文';
-    if (bi) bi.textContent = `双语（${sourceLabel} + 简体中文）`;
+    if (bi) bi.textContent = '双语';
     if (source) source.textContent = `仅${sourceLabel}`;
   }
 }
@@ -374,11 +374,32 @@ export function initSettingsController() {
     syncDirtyUi();
   });
 
+  const activeModeSegmented = byId('active-mode-segmented');
+  function syncActiveModeSegmented() {
+    if (!activeModeSegmented) return;
+    for (const btn of activeModeSegmented.querySelectorAll('[data-active-mode]')) {
+      const active = btn.dataset.activeMode === activeModeSel.value;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.disabled = Boolean(activeModeSel.disabled);
+    }
+  }
+
+  if (activeModeSegmented && activeModeSel) {
+    activeModeSegmented.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-active-mode]');
+      if (!btn || btn.disabled || !btn.dataset.activeMode) return;
+      activeModeSel.value = btn.dataset.activeMode;
+      activeModeSel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
   if (activeModeSel) {
     activeModeSel.addEventListener('change', async () => {
       const previous = activeModeSel.dataset.current || 'ja';
       const nextMode = activeModeSel.value;
       activeModeSel.disabled = true;
+      syncActiveModeSegmented();
       try {
         await saveTranslationSettings(false);
         saveFormPreferences();
@@ -397,8 +418,10 @@ export function initSettingsController() {
         showToast(err.message, 'error');
       } finally {
         activeModeSel.disabled = false;
+        syncActiveModeSegmented();
       }
     });
+    syncActiveModeSegmented();
   }
 
   backendSel.addEventListener('change', syncBackendVisibility);
