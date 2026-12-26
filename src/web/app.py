@@ -85,6 +85,7 @@ class SettingsUpdateBody(BaseModel):
     PROXY_HOST: str | None = None
     PROXY_PORT: str | int | None = None
     HF_ENDPOINT: str | None = None
+    ACTIVE_MODE: str | None = None
 
 
 class ProxyTestBody(BaseModel):
@@ -236,11 +237,23 @@ def create_app(
             "proxy_host": host,
             "proxy_port": port,
             "hf_endpoint": snap.raw("HF_ENDPOINT"),
+            "active_mode": r.settings.active_mode,
         }
 
     @app.post("/api/settings")
     async def post_settings(body: SettingsUpdateBody) -> dict[str, Any]:
         r = rt()
+        if body.ACTIVE_MODE is not None:
+            if r.model_updater.is_updating():
+                raise HTTPException(409, "语音模型正在更新，请更新完成后再切换识别模式。")
+            try:
+                r.settings.switch_mode(body.ACTIVE_MODE)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            r.model_updater.refresh_local_status(
+                allow_compute_hash=False,
+                emit=True,
+            )
         prev_snap = r.settings.current()
         updates: dict[str, Any] = {}
 

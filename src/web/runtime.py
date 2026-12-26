@@ -136,7 +136,7 @@ class WebRuntime:
             self.event_bus.publish(
                 AppEvent(
                     kind="log",
-                    message=f"[ERROR] 读取 config/config.json 失败：{self.settings.file_error}",
+                    message=f"[ERROR] 读取 {self.settings.config_file.name} 失败：{self.settings.file_error}",
                     level="stage-error",
                 )
             )
