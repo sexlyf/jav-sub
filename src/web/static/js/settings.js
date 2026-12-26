@@ -577,6 +577,7 @@ export function initSettingsController() {
       activeModeSel.value = data.active_mode;
       activeModeSel.dataset.current = data.active_mode;
       loadedActiveMode = data.active_mode;
+      syncActiveModeSegmented();
       if (modeChanged) loadFormPreferences();
     }
     for (const b of translationBindings) {
