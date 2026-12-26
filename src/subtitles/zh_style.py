@@ -54,7 +54,7 @@ def normalize_zh_subtitle_text(text: str) -> str:
     normalized = str(text or "")
     normalized = _MARKUP_TAG_RE.sub("", normalized)
     normalized = normalized.translate(_FULLWIDTH_DIGIT_TABLE)
-    normalized = _ELLIPSIS_SOURCE_RE.sub("…", normalized)
+    normalized = _ELLIPSIS_SOURCE_RE.sub(" ", normalized)
     normalized = normalized.replace("?", "？").replace("!", "！")
     normalized = _TERMINAL_COMBO_RE.sub(lambda m: m.group(0)[0], normalized)
     normalized = _COMMA_PERIOD_RE.sub(" ", normalized)
