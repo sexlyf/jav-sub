@@ -51,7 +51,7 @@ class ConfigIssue:
 SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     # Network & Hub
     SettingSpec("HF_HOME", "text", "./models"),
-    SettingSpec("HF_ENDPOINT", "text", "", ui_writable=True),
+    SettingSpec("HF_ENDPOINT", "text", "https://hf-mirror.com", ui_writable=True),
     SettingSpec(
         "PROXY_PROTOCOL",
         "choice",
