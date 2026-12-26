@@ -658,7 +658,8 @@ class WebRuntime:
             job_kind="srt" if is_srt_src else "video",
             source_language=source_language,
         )
-        was_custom_out = str(orig_out).lower() != str(default_for_orig).lower()
+        expected_orig_ext = ".srt" if orig_mode == "ja_only" else ".ass"
+        was_custom_out = orig_out.suffix.lower() == expected_orig_ext and str(orig_out).lower() != str(default_for_orig).lower()
 
         if eff_mode == orig_mode or (not is_srt_src and orig_mode in ("zh", "bilingual")):
             target_srt = (

@@ -319,6 +319,8 @@ function initReexportModal() {
       const langLabel = job.target_lang || '简体中文';
       const btnZh = segEl.querySelector('[data-mode="zh"]');
       const btnBi = segEl.querySelector('[data-mode="bilingual"]');
+      const btnSource = segEl.querySelector('[data-mode="ja_only"]');
+      if (btnSource) btnSource.textContent = '仅原文';
       if (btnZh) {
         btnZh.textContent = langLabel;
         btnZh.disabled = !hasTr;

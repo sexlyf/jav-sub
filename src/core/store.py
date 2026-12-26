@@ -1017,6 +1017,7 @@ class JobStore:
             job_kind = str(row["job_kind"] or "video")
             is_export_retry = row["status"] == "export_failed"
             eff_lang = str(row["target_lang"]) if is_export_retry else target_lang
+            source_language = "en" if str(row["output_srt_path"] or "").lower().endswith(".en.srt") else "ja"
             new_srt = (
                 Path(explicit_out).expanduser().resolve()
                 if explicit_out
@@ -1026,8 +1027,14 @@ class JobStore:
                     mode=str(row["mode"]),
                     target_lang=eff_lang,
                     job_kind=job_kind,
+                    source_language=source_language,
                 )
             )
+            expected_extension = ".srt" if str(row["mode"]) == "ja_only" else ".ass"
+            if new_srt.suffix.lower() != expected_extension:
+                new_srt = new_srt.with_suffix(expected_extension)
+                if explicit_out:
+                    explicit_out = str(new_srt)
             new_srt_norm = str(new_srt).lower()
             conflict = self._conn.execute(
                 "SELECT job_id FROM jobs WHERE output_srt_norm = ? AND job_id != ? "
@@ -1046,7 +1053,7 @@ class JobStore:
                 "UPDATE jobs SET run_id = ?, status = ?, stage = ?, stage_label = ?, "
                 "progress_pct = ?, done_units = 0, total_units = 0, duration_s = NULL, "
                 "backend = ?, target_lang = ?, max_workers = ?, generation_dir = ?, queue_order = ?, "
-                "output_srt_path = ?, output_srt_norm = ?, error_code = '', error_message = '', "
+                "output_srt_path = ?, output_srt_norm = ?, explicit_output_srt = ?, error_code = '', error_message = '', "
                 "updated_at = ?, revision = ? WHERE job_id = ?",
                 (
                     uuid.uuid4().hex[:12],
@@ -1061,6 +1068,7 @@ class JobStore:
                     next_order,
                     str(new_srt),
                     new_srt_norm,
+                    explicit_out,
                     time.time(),
                     rev,
                     job_id,
