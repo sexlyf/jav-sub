@@ -168,18 +168,18 @@ def test_netflix_ja_and_zh_formatting_and_srt_export():
     ja_out = format_ja_cue("ちょっと待って...本当に、行くの?!")
     assert "…" not in ja_out
     assert "。" not in ja_out and "、" not in ja_out and "?!" not in ja_out
-    assert "\\n" not in ja_out and "ちょっと待って" in ja_out and "本当に" in ja_out
+    assert "\n" not in ja_out and "ちょっと待って" in ja_out and "本当に" in ja_out
 
     zh_simp = format_target_cue("真的沒問題嗎, 我們走吧!", target_lang="简体中文")
     assert "吗" in zh_simp and "，" not in zh_simp and "！" in zh_simp
-    assert "\\n" not in zh_simp and "吗 我们走吧" in zh_simp
+    assert "\n" not in zh_simp and "吗 我们走吧" in zh_simp
 
     zh_trad = format_target_cue("这个软件真方便。", target_lang="繁體中文")
     assert "軟體" in zh_trad or "這個" in zh_trad
 
     long_ja = format_ja_cue("これは長い字幕です。 " * 8)
     long_zh = format_target_cue("这是一段很长的字幕。 " * 8, target_lang="简体中文")
-    assert "\\n" not in long_ja and "\\n" not in long_zh
+    assert "\n" not in long_ja and "\n" not in long_zh
 
     srt_text, records = build_srt_and_bilingual_records(
         [{"start": 0.5, "end": 2.5, "speaker": "S01", "text": "おはよう。"}],
@@ -188,7 +188,7 @@ def test_netflix_ja_and_zh_formatting_and_srt_export():
         target_lang="简体中文",
     )
     assert "00:00:00,500 --> 00:00:02,500" in srt_text
-    assert "おはよう\\n早上好" in srt_text
+    assert "おはよう\n早上好" in srt_text
     assert len(records) == 1 and records[0]["exported"] is True
 
 
