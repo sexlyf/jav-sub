@@ -33,12 +33,12 @@ def _collapse_spaces(line: str) -> str:
 def normalize_ja_subtitle_text(text: str) -> str:
     normalized = str(text or "")
     normalized = _MARKUP_TAG_RE.sub("", normalized)
-    normalized = _ELLIPSIS_SOURCE_RE.sub("…", normalized)
+    normalized = _ELLIPSIS_SOURCE_RE.sub(" ", normalized)
     normalized = normalized.replace("?", "？").replace("!", "！")
     normalized = _TERMINAL_COMBO_RE.sub(lambda m: m.group(0)[0], normalized)
     normalized = _PUNCT_BEFORE_CLOSER_RE.sub("", normalized)
-    normalized = normalized.replace("、", HALFWIDTH_SPACE)
-    normalized = normalized.replace("。", FULLWIDTH_SPACE)
+    normalized = normalized.replace("、", HALFWIDTH_SPACE).replace(",", HALFWIDTH_SPACE)
+    normalized = normalized.replace("。", FULLWIDTH_SPACE).replace(".", HALFWIDTH_SPACE)
     normalized = _TERMINAL_MARK_RE.sub(r"\1" + FULLWIDTH_SPACE, normalized)
     lines = [_collapse_spaces(line).strip() for line in normalized.replace("\\n", "\n").split("\n")]
     return "\n".join(line for line in lines if line)
