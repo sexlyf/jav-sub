@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from asr.moss_spec import build_moss_prompt
 from core.settings import ConfigSnapshot
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,12 @@ def compute_asr_signature(
         "mmproj_path": snapshot.raw("ASR_MMPROJ_PATH"),
         "prompt": snapshot.raw("ASR_MOSS_PROMPT"),
         "hotwords": snapshot.raw("ASR_MOSS_HOTWORDS"),
+        # Include the effective default/custom prompt so edits to the built-in
+        # recognition policy cannot reuse transcripts produced under old rules.
+        "effective_prompt": build_moss_prompt(
+            snapshot.raw("ASR_MOSS_PROMPT"),
+            snapshot.raw("ASR_MOSS_HOTWORDS"),
+        ),
         "max_new_tokens": snapshot.raw("ASR_MAX_NEW_TOKENS"),
         "tok_per_s": snapshot.get("ASR_MOSS_DECODE_TOKENS_PER_SECOND"),
         "rep_pen": snapshot.get("ASR_MOSS_REPETITION_PENALTY"),
