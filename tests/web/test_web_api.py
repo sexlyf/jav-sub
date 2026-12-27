@@ -12,14 +12,31 @@ import pytest
 
 from core.paths import WorkspacePaths
 from web.app import create_app
-from web.security import build_player_launch_command, scan_video_folder, validate_local_request
+from web.security import (
+    build_player_launch_command,
+    scan_video_folder,
+    validate_local_request,
+)
 
 
 def test_loopback_security_guard_rules() -> None:
-    assert validate_local_request("GET", "/api/jobs", [(b"host", b"127.0.0.1:2233")]) is None
-    assert validate_local_request("GET", "/api/jobs", [(b"host", b"evil.example.com")]) is not None
-    assert validate_local_request("GET", "/api/jobs", [(b"host", b"evil.com@127.0.0.1:2233")]) is not None
-    assert validate_local_request("GET", "/api/jobs", [(b"host", b"[invalid")]) is not None
+    assert (
+        validate_local_request("GET", "/api/jobs", [(b"host", b"127.0.0.1:2233")])
+        is None
+    )
+    assert (
+        validate_local_request("GET", "/api/jobs", [(b"host", b"evil.example.com")])
+        is not None
+    )
+    assert (
+        validate_local_request(
+            "GET", "/api/jobs", [(b"host", b"evil.com@127.0.0.1:2233")]
+        )
+        is not None
+    )
+    assert (
+        validate_local_request("GET", "/api/jobs", [(b"host", b"[invalid")]) is not None
+    )
     assert (
         validate_local_request(
             "POST",
@@ -57,7 +74,10 @@ def test_loopback_security_guard_rules() -> None:
 @pytest.mark.parametrize(
     ("player", "expected_arg"),
     [
-        (r"C:\Program Files\DAUM\PotPlayer\PotPlayerMini64.exe", r"/sub=D:\v\sample-a.srt"),
+        (
+            r"C:\Program Files\DAUM\PotPlayer\PotPlayerMini64.exe",
+            r"/sub=D:\v\sample-a.srt",
+        ),
         (r"C:\Tools\mpv\mpv.exe", r"--sub-file=D:\v\sample-a.srt"),
         (r"C:\Program Files\VideoLAN\VLC\vlc.exe", r"--sub-file=D:\v\sample-a.srt"),
         (r"C:\Program Files\MPC-HC\mpc-hc64.exe", "/sub"),
@@ -66,7 +86,9 @@ def test_loopback_security_guard_rules() -> None:
     ],
 )
 def test_player_subtitle_launch_commands(player: str, expected_arg: str) -> None:
-    cmd = build_player_launch_command(player, r"D:\v\sample-a.mp4", r"D:\v\sample-a.srt")
+    cmd = build_player_launch_command(
+        player, r"D:\v\sample-a.mp4", r"D:\v\sample-a.srt"
+    )
     assert cmd is not None
     assert expected_arg in cmd
 
@@ -92,7 +114,9 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
 
     async def _scenario() -> None:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:2233") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:2233"
+        ) as client:
             bad_origin = await client.post(
                 "/api/settings",
                 headers={"Origin": "https://evil.example"},
@@ -131,11 +155,15 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
             assert saved["custom_glossary"] == ""
             assert "reasoning_effort" not in saved
 
-            retired_effort = await client.post("/api/settings", json={"LLM_REASONING_EFFORT": "high"})
+            retired_effort = await client.post(
+                "/api/settings", json={"LLM_REASONING_EFFORT": "high"}
+            )
             assert retired_effort.status_code == 422
 
             # PROXY_PROTOCOL-only update persists instead of being silently dropped.
-            r_proto = await client.post("/api/settings", json={"PROXY_PROTOCOL": "socks5"})
+            r_proto = await client.post(
+                "/api/settings", json={"PROXY_PROTOCOL": "socks5"}
+            )
             assert r_proto.status_code == 200
             assert r_proto.json()["proxy_protocol"] == "socks5"
 
@@ -160,7 +188,11 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
                 app.state.runtime.gpu.set_llm_draining(False)
             finally:
                 unsub_gpu()
-            assert len(seen_gpu) == 2 and seen_gpu[0]["gpu"]["draining"] is True and seen_gpu[1]["gpu"]["draining"] is False
+            assert (
+                len(seen_gpu) == 2
+                and seen_gpu[0]["gpu"]["draining"] is True
+                and seen_gpu[1]["gpu"]["draining"] is False
+            )
 
             # Inject a legacy key on disk: unknown-key payload is rejected (422) without clobbering disk,
             # empty payload is a no-op, and a valid save enforces bounds and prunes the obsolete key.
@@ -168,17 +200,33 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
             disk_cfg["TRANSLATION_GLOSSARY"] = "ちんぽ-肉棒"
             ws.config_file.write_text(json.dumps(disk_cfg), encoding="utf-8")
 
-            legacy_req = await client.post("/api/settings", json={"TRANSLATION_GLOSSARY": "田中-Tanaka"})
+            legacy_req = await client.post(
+                "/api/settings", json={"TRANSLATION_GLOSSARY": "田中-Tanaka"}
+            )
             assert legacy_req.status_code == 422
-            assert json.loads(ws.config_file.read_text(encoding="utf-8"))["TRANSLATION_GLOSSARY"] == "ちんぽ-肉棒"
+            assert (
+                json.loads(ws.config_file.read_text(encoding="utf-8"))[
+                    "TRANSLATION_GLOSSARY"
+                ]
+                == "ちんぽ-肉棒"
+            )
 
             noop_req = await client.post("/api/settings", json={})
             assert noop_req.status_code == 200
-            assert json.loads(ws.config_file.read_text(encoding="utf-8"))["TRANSLATION_GLOSSARY"] == "ちんぽ-肉棒"
+            assert (
+                json.loads(ws.config_file.read_text(encoding="utf-8"))[
+                    "TRANSLATION_GLOSSARY"
+                ]
+                == "ちんぽ-肉棒"
+            )
 
-            bad_style = await client.post("/api/settings", json={"TRANSLATION_STYLE": "x" * 401})
+            bad_style = await client.post(
+                "/api/settings", json={"TRANSLATION_STYLE": "x" * 401}
+            )
             assert bad_style.status_code == 400
-            bad_term = await client.post("/api/settings", json={"TRANSLATION_TERM_MALE": "y" * 17})
+            bad_term = await client.post(
+                "/api/settings", json={"TRANSLATION_TERM_MALE": "y" * 17}
+            )
             assert bad_term.status_code == 400
 
             r_style = await client.post(
@@ -196,7 +244,9 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
             assert st_data["term_male"] == ""
             assert st_data["term_female"] == "蜜穴"
             assert st_data["custom_glossary"] == "田中/タナカ-Tanaka"
-            assert "TRANSLATION_GLOSSARY" not in json.loads(ws.config_file.read_text(encoding="utf-8"))
+            assert "TRANSLATION_GLOSSARY" not in json.loads(
+                ws.config_file.read_text(encoding="utf-8")
+            )
 
             # Toggle vocalisation filter ON then OFF via /api/settings.
             r_voc_on = await client.post(
@@ -214,13 +264,21 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
 
             # In OpenAI mode, local Hy-MT3 model is no longer required.
             r_req2 = await client.get("/api/model-requirements?probe_cuda=false")
-            assert [it["id"] for it in r_req2.json()["items"]] == ["llama_cpp_runtime", "moss_asr"]
+            assert [it["id"] for it in r_req2.json()["items"]] == [
+                "llama_cpp_runtime",
+                "moss_asr",
+            ]
 
             # Submit job, check headers, cancel queued job, then delete -> 410 Gone.
             app.state.runtime._closed = False
             r_post = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(v1)], "mode": "zh", "output_dir": "", "max_workers": 4},
+                json={
+                    "video_paths": [str(v1)],
+                    "mode": "zh",
+                    "output_dir": "",
+                    "max_workers": 4,
+                },
             )
             assert r_post.status_code == 200
             assert "X-Jobs-Epoch" in r_post.headers
@@ -240,7 +298,9 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
             # Force terminal if worker raced, then delete to verify 410 tombstone.
             job_now, _, _, _ = app.state.runtime.store.get_job(jid)
             if job_now and job_now["status"] == "cancelling":
-                app.state.runtime.store.finish_run(jid, job_now["run_id"], status="cancelled")
+                app.state.runtime.store.finish_run(
+                    jid, job_now["run_id"], status="cancelled"
+                )
             r_del = await client.delete(f"/api/jobs/{jid}")
             assert r_del.status_code == 200
 
@@ -256,7 +316,9 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
         app.state.runtime.shutdown()
 
 
-def test_web_api_pause_resume_move_next_and_update_block(tmp_path: Path, monkeypatch: Any) -> None:
+def test_web_api_pause_resume_move_next_and_update_block(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
     import threading
     import time
 
@@ -293,27 +355,57 @@ def test_web_api_pause_resume_move_next_and_update_block(tmp_path: Path, monkeyp
             started_first.set()
             assert cancel_event is not None and cancel_event.wait(timeout=5.0)
             paused = bool(is_pause_requested and is_pause_requested())
-            fin = rt.store.finish_run(job_id, rec["run_id"], status="paused" if paused else "cancelled")
+            fin = rt.store.finish_run(
+                job_id, rec["run_id"], status="paused" if paused else "cancelled"
+            )
             rt.runner._emit_terminal(fin)
-            return JobRunResult(job_id=job_id, run_id=str(rec["run_id"]), status=str(fin["status"]) if fin else "paused", srt_path="", cue_count=0, duration_s=0.1)
+            return JobRunResult(
+                job_id=job_id,
+                run_id=str(rec["run_id"]),
+                status=str(fin["status"]) if fin else "paused",
+                srt_path="",
+                cue_count=0,
+                duration_s=0.1,
+            )
         try:
             if cancel_event is not None and cancel_event.is_set():
                 raise JobCancelledError("stop")
-            fin = rt.store.finish_run(job_id, rec["run_id"], status="done", subtitle_cue_count=1)
+            fin = rt.store.finish_run(
+                job_id, rec["run_id"], status="done", subtitle_cue_count=1
+            )
             rt.runner._emit_terminal(fin)
-            return JobRunResult(job_id=job_id, run_id=str(rec["run_id"]), status="done", srt_path="", cue_count=1, duration_s=0.1)
+            return JobRunResult(
+                job_id=job_id,
+                run_id=str(rec["run_id"]),
+                status="done",
+                srt_path="",
+                cue_count=1,
+                duration_s=0.1,
+            )
         except JobCancelledError:
             fin = rt.store.finish_run(job_id, rec["run_id"], status="cancelled")
-            return JobRunResult(job_id=job_id, run_id=str(rec["run_id"]), status="cancelled", srt_path="", cue_count=0, duration_s=0.1)
+            return JobRunResult(
+                job_id=job_id,
+                run_id=str(rec["run_id"]),
+                status="cancelled",
+                srt_path="",
+                cue_count=0,
+                duration_s=0.1,
+            )
 
     monkeypatch.setattr(rt.runner, "execute_job", _stub_execute)
 
     async def _scenario() -> None:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1"
+        ) as client:
             r_sub = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(videos[0]), str(videos[1]), str(videos[2])], "mode": "ja_only"},
+                json={
+                    "video_paths": [str(videos[0]), str(videos[1]), str(videos[2])],
+                    "mode": "ja_only",
+                },
             )
             assert r_sub.status_code == 200
             j1, j2, j3 = r_sub.json()["ids"]
@@ -326,7 +418,10 @@ def test_web_api_pause_resume_move_next_and_update_block(tmp_path: Path, monkeyp
             while time.monotonic() < deadline:
                 snap = (await client.get("/api/jobs")).json()
                 statuses = {j["id"]: j["status"] for j in snap["jobs"]}
-                if statuses == {j1: "paused", j2: "paused", j3: "paused"} and not snap["pausing"]:
+                if (
+                    statuses == {j1: "paused", j2: "paused", j3: "paused"}
+                    and not snap["pausing"]
+                ):
                     break
                 await asyncio.sleep(0.03)
             assert statuses == {j1: "paused", j2: "paused", j3: "paused"}
@@ -361,7 +456,15 @@ def test_web_api_pause_resume_move_next_and_update_block(tmp_path: Path, monkeyp
                 rt._queue_cv.notify_all()
             rt._worker_thread.join(timeout=2.0)
             rem_ids, _, _ = rt.store.submit_batch(
-                [NewJobRequest(video_path=videos[0], output_dir="", mode="ja_only", target_lang="简体中文", backend="llamacpp")]
+                [
+                    NewJobRequest(
+                        video_path=videos[0],
+                        output_dir="",
+                        mode="ja_only",
+                        target_lang="简体中文",
+                        backend="llamacpp",
+                    )
+                ]
             )
             assert rt.store.start_run(rem_ids[0]) is not None
             r_remote = await client.post("/api/jobs/pause-all")
@@ -405,25 +508,52 @@ def test_runtime_shutdown_preserves_paused_ids_and_dispatcher_survives_lock_erro
             raise sqlite3.OperationalError("database is locked")
         return orig_claim()
 
-    def _done_exec(job_id: str, *, claimed_job: dict[str, Any] | None = None, **_kw: Any) -> JobRunResult:
+    def _done_exec(
+        job_id: str, *, claimed_job: dict[str, Any] | None = None, **_kw: Any
+    ) -> JobRunResult:
         rec = claimed_job or rt.store.start_run(job_id)
         assert rec is not None
-        rt.store.finish_run(job_id, str(rec["run_id"]), status="done", subtitle_cue_count=1)
+        rt.store.finish_run(
+            job_id, str(rec["run_id"]), status="done", subtitle_cue_count=1
+        )
         done_ev.set()
-        return JobRunResult(job_id=job_id, run_id=str(rec["run_id"]), status="done", srt_path="", cue_count=1, duration_s=0.1)
+        return JobRunResult(
+            job_id=job_id,
+            run_id=str(rec["run_id"]),
+            status="done",
+            srt_path="",
+            cue_count=1,
+            duration_s=0.1,
+        )
 
     monkeypatch.setattr(rt.store, "claim_next_queued_job", _flaky_claim)
     monkeypatch.setattr(rt.runner, "execute_job", _done_exec)
 
     ids, _ = rt.submit_jobs(
-        [NewJobRequest(video_path=v1, output_dir="", mode="ja_only", target_lang="简体中文", backend="llamacpp")]
+        [
+            NewJobRequest(
+                video_path=v1,
+                output_dir="",
+                mode="ja_only",
+                target_lang="简体中文",
+                backend="llamacpp",
+            )
+        ]
     )
     assert done_ev.wait(timeout=5.0)
     assert claim_calls["n"] >= 2
 
     # Seed a paused job and verify shutdown snapshots its ID before closing SQLite.
     p_ids, _, _ = rt.store.submit_batch(
-        [NewJobRequest(video_path=v2, output_dir="", mode="ja_only", target_lang="简体中文", backend="llamacpp")],
+        [
+            NewJobRequest(
+                video_path=v2,
+                output_dir="",
+                mode="ja_only",
+                target_lang="简体中文",
+                backend="llamacpp",
+            )
+        ],
         paused=True,
     )
     rt.shutdown()
@@ -432,7 +562,9 @@ def test_runtime_shutdown_preserves_paused_ids_and_dispatcher_survives_lock_erro
     assert rt._worker_thread.is_alive() is False or time.monotonic() >= deadline
 
 
-def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Path) -> None:
+def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(
+    tmp_path: Path,
+) -> None:
     import asyncio
     import time
 
@@ -451,13 +583,25 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
     # Seed legacy ASR cache + uv cache + orphaned tmp/jobs + paused job with retry generation_dir.
     legacy = ws.asr_cache_dir / "4a4dcc17177d"
     legacy.mkdir(parents=True)
-    (legacy / "signature.json").write_text('{"schema":"asr_result_cache_v1","stage":"text"}', encoding="utf-8")
-    (legacy / ("f" * 64 + ".json")).write_text('{"schema":"asr_result_cache_v1"}', encoding="utf-8")
+    (legacy / "signature.json").write_text(
+        '{"schema":"asr_result_cache_v1","stage":"text"}', encoding="utf-8"
+    )
+    (legacy / ("f" * 64 + ".json")).write_text(
+        '{"schema":"asr_result_cache_v1"}', encoding="utf-8"
+    )
     (ws.uv_cache_dir / "archive-v0").mkdir(parents=True)
     (ws.uv_cache_dir / "archive-v0" / "wheel.whl").write_bytes(b"w" * 2048)
 
     p_ids, _, _ = rt.store.submit_batch(
-        [NewJobRequest(video_path=v_paused, output_dir="", mode="ja_only", target_lang="简体中文", backend="llamacpp")],
+        [
+            NewJobRequest(
+                video_path=v_paused,
+                output_dir="",
+                mode="ja_only",
+                target_lang="简体中文",
+                backend="llamacpp",
+            )
+        ],
         paused=True,
     )
     paused_id = p_ids[0]
@@ -476,8 +620,12 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
         "run_id": "1",
         "files": {"sample-a.srt": "0" * 64},
     }
-    (paused_gen_dir / "sample-a.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\na\n", encoding="utf-8")
-    (paused_gen_dir / "manifest.json").write_text(json.dumps(paused_manifest), encoding="utf-8")
+    (paused_gen_dir / "sample-a.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\na\n", encoding="utf-8"
+    )
+    (paused_gen_dir / "manifest.json").write_text(
+        json.dumps(paused_manifest), encoding="utf-8"
+    )
     (ws.outputs_dir / "export_retry_archive" / "latest.json").write_text(
         json.dumps({"generation": "gen-1", "manifest": paused_manifest}),
         encoding="utf-8",
@@ -498,7 +646,9 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
         "run_id": "9",
         "files": {"sample-b.srt": "1" * 64},
     }
-    (done_gen / "sample-b.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nb\n", encoding="utf-8")
+    (done_gen / "sample-b.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\nb\n", encoding="utf-8"
+    )
     (done_gen / "manifest.json").write_text(json.dumps(done_manifest), encoding="utf-8")
     (done_archive / "latest.json").write_text(
         json.dumps({"generation": "gen-9", "manifest": done_manifest}),
@@ -512,12 +662,21 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
 
     async def _scenario() -> None:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:8765"
+        ) as client:
             # Validation errors: unknown category (400), empty selection (400), extra field (422).
-            assert (await client.post("/api/storage/clean", json={"categories": ["bogus"]})).status_code == 400
-            assert (await client.post("/api/storage/clean", json={"categories": []})).status_code == 400
             assert (
-                await client.post("/api/storage/clean", json={"categories": ["temp_and_uv"], "extra": 1})
+                await client.post("/api/storage/clean", json={"categories": ["bogus"]})
+            ).status_code == 400
+            assert (
+                await client.post("/api/storage/clean", json={"categories": []})
+            ).status_code == 400
+            assert (
+                await client.post(
+                    "/api/storage/clean",
+                    json={"categories": ["temp_and_uv"], "extra": 1},
+                )
             ).status_code == 422
 
             # Corrupt config file_error disables unused model cleanup while keeping other categories usable.
@@ -537,7 +696,9 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
             assert len(data["obsolete_models"]) == 1
             cats = {c["id"]: c for c in data["categories"]}
             assert cats["legacy_asr_cache"]["files"] == 2
-            assert cats["outputs"]["files"] == 3  # Only completed_old_job; export_retry_archive is protected!
+            assert (
+                cats["outputs"]["files"] == 3
+            )  # Only completed_old_job; export_retry_archive is protected!
 
             # Run real async cleanup across legacy + temp_and_uv + outputs while paused job exists.
             r_clean = await client.post(
@@ -568,13 +729,18 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
                 rt._storage_cleaning = True
             try:
                 assert (
-                    await client.post("/api/jobs", json={"video_paths": [str(v_done)], "mode": "ja_only"})
+                    await client.post(
+                        "/api/jobs",
+                        json={"video_paths": [str(v_done)], "mode": "ja_only"},
+                    )
                 ).status_code == 409
                 assert (await client.post("/api/jobs/resume-all")).status_code == 409
                 assert (await client.post("/api/update/start")).status_code == 409
                 assert (await client.post("/api/model-update/start")).status_code == 409
                 assert (
-                    await client.post("/api/storage/clean", json={"categories": ["temp_and_uv"]})
+                    await client.post(
+                        "/api/storage/clean", json={"categories": ["temp_and_uv"]}
+                    )
                 ).status_code == 409
             finally:
                 with rt._queue_cv:
@@ -587,10 +753,20 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
                 rt._queue_cv.notify_all()
             rt._worker_thread.join(timeout=2.0)
             rt.store.submit_batch(
-                [NewJobRequest(video_path=v_done, output_dir="", mode="ja_only", target_lang="简体中文", backend="llamacpp")],
+                [
+                    NewJobRequest(
+                        video_path=v_done,
+                        output_dir="",
+                        mode="ja_only",
+                        target_lang="简体中文",
+                        backend="llamacpp",
+                    )
+                ],
                 paused=False,
             )
-            r_blocked = await client.post("/api/storage/clean", json={"categories": ["temp_and_uv"]})
+            r_blocked = await client.post(
+                "/api/storage/clean", json={"categories": ["temp_and_uv"]}
+            )
             assert r_blocked.status_code == 409
             assert "暂停" in r_blocked.json()["detail"]
 
@@ -601,7 +777,9 @@ def test_storage_api_cleanup_paused_protection_and_mutual_exclusion(tmp_path: Pa
 
 
 @pytest.mark.e2e
-def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_import(tmp_path: Path) -> None:
+def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_import(
+    tmp_path: Path,
+) -> None:
     from pipeline.publisher import publish_job_outputs
     from web.security import resolve_dropped_video_paths
 
@@ -621,7 +799,9 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
     v2.write_bytes(b"v2")
     s_in.write_text("1\n00:00:00,500 --> 00:00:02,000\nおはよう。\n", encoding="utf-8")
     existing_srt = tmp_path / "sample-a.ass"
-    existing_srt.write_text("1\n00:00:00,000 --> 00:00:01,000\n手工字幕\n", encoding="utf-8")
+    existing_srt.write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\n手工字幕\n", encoding="utf-8"
+    )
 
     # Dropping a folder ignores sidecar `.srt`, while directly dropping `.srt` includes it.
     assert str(s_in.resolve()) not in scan_video_folder(tmp_path)
@@ -629,21 +809,36 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
 
     async def _scenario() -> None:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:2233") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:2233"
+        ) as client:
             # 1. Preflight detects existing `sample-a.ass` while `sample-b.mp4` is new.
             r_pre = await client.post(
                 "/api/jobs/preflight",
-                json={"video_paths": [str(v1), str(v2)], "mode": "zh", "output_dir": ""},
+                json={
+                    "video_paths": [str(v1), str(v2)],
+                    "mode": "zh",
+                    "output_dir": "",
+                },
             )
             assert r_pre.status_code == 200
             pre = r_pre.json()
-            assert pre["total"] == 2 and pre["existing_count"] == 1 and pre["new_count"] == 1
+            assert (
+                pre["total"] == 2
+                and pre["existing_count"] == 1
+                and pre["new_count"] == 1
+            )
             assert pre["existing"][0]["input_name"] == "sample-a.mp4"
 
             # 2. Submit with `on_exists=skip` skips `sample-a.mp4` and only queues `sample-b.mp4`.
             r_skip = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(v1), str(v2)], "mode": "zh", "output_dir": "", "on_exists": "skip"},
+                json={
+                    "video_paths": [str(v1), str(v2)],
+                    "mode": "zh",
+                    "output_dir": "",
+                    "on_exists": "skip",
+                },
             )
             assert r_skip.status_code == 200
             assert r_skip.json()["skipped_count"] == 1
@@ -652,7 +847,12 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             # 3. Submit `sample-a.mp4` with `on_exists=rename` creates `sample-a.1.ass`.
             r_ren = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(v1)], "mode": "zh", "output_dir": "", "on_exists": "rename"},
+                json={
+                    "video_paths": [str(v1)],
+                    "mode": "zh",
+                    "output_dir": "",
+                    "on_exists": "rename",
+                },
             )
             assert r_ren.status_code == 200
             ren_id = r_ren.json()["ids"][0]
@@ -674,12 +874,17 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             srt_job = (await client.get(f"/api/jobs/{srt_jid}")).json()
             assert srt_job["job_kind"] == "srt"
             assert Path(srt_job["output_path"]).name == "sample-c.ass"
-            assert (await client.post("/api/open-video", json={"job_id": srt_jid})).status_code == 400
+            assert (
+                await client.post("/api/open-video", json={"job_id": srt_jid})
+            ).status_code == 400
 
             # 5. Seed a completed job with verified archive -> test re-export & retranslate + protection.
             done_vid = tmp_path / "sample-d.mp4"
             done_vid.write_bytes(b"v4")
-            r_done = await client.post("/api/jobs", json={"video_paths": [str(done_vid)], "mode": "zh", "output_dir": ""})
+            r_done = await client.post(
+                "/api/jobs",
+                json={"video_paths": [str(done_vid)], "mode": "zh", "output_dir": ""},
+            )
             done_id = r_done.json()["ids"][0]
             claimed = rt.store.start_run(done_id)
             assert claimed is not None
@@ -691,30 +896,51 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
                 target_srt_path=tmp_path / "sample-d.ass",
                 mode="zh",
                 target_lang="简体中文",
-                cues=[{"start": 0.5, "end": 2.0, "speaker": "S01", "text": "ありがとう。"}],
+                cues=[
+                    {"start": 0.5, "end": 2.0, "speaker": "S01", "text": "ありがとう。"}
+                ],
                 translations=["谢谢。"],
                 run_log_path=None,
             )
-            rt.store.finish_run(done_id, str(claimed["run_id"]), status="done", subtitle_cue_count=1, generation_dir=str(pub.generation_dir))
+            rt.store.finish_run(
+                done_id,
+                str(claimed["run_id"]),
+                status="done",
+                subtitle_cue_count=1,
+                generation_dir=str(pub.generation_dir),
+            )
 
             j_done = (await client.get(f"/api/jobs/{done_id}")).json()
-            assert j_done["archive_available"] is True and j_done["archive_has_translation"] is True
+            assert (
+                j_done["archive_available"] is True
+                and j_done["archive_has_translation"] is True
+            )
 
             # Re-export as bilingual in-place & ja_only to custom dir.
-            r_bi = await client.post(f"/api/jobs/{done_id}/reexport", json={"mode": "bilingual", "output_dir": ""})
+            r_bi = await client.post(
+                f"/api/jobs/{done_id}/reexport",
+                json={"mode": "bilingual", "output_dir": ""},
+            )
             assert r_bi.status_code == 200
             ass_text = (tmp_path / "sample-d.ass").read_text(encoding="utf-8")
-            dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
+            dialogue_lines = [
+                line for line in ass_text.splitlines() if line.startswith("Dialogue:")
+            ]
             assert any(line.endswith("ありがとう") for line in dialogue_lines)
             assert any(line.endswith("谢谢") for line in dialogue_lines)
 
             copy_dir = tmp_path / "saved_copy"
-            r_ja = await client.post(f"/api/jobs/{done_id}/reexport", json={"mode": "ja_only", "output_dir": str(copy_dir)})
+            r_ja = await client.post(
+                f"/api/jobs/{done_id}/reexport",
+                json={"mode": "ja_only", "output_dir": str(copy_dir)},
+            )
             assert r_ja.status_code == 200
             assert (copy_dir / "sample-d.ja.srt").is_file()
 
             # Retranslate creates queued job and protects original job's `outputs/<done_id>` from cleanup!
-            r_rt = await client.post(f"/api/jobs/{done_id}/retranslate", json={"mode": "bilingual"})
+            r_rt = await client.post(
+                f"/api/jobs/{done_id}/retranslate", json={"mode": "bilingual"}
+            )
             assert r_rt.status_code == 200
             rt_job = r_rt.json()["job"]
             assert rt_job["job_kind"] == "retranslate"
@@ -728,7 +954,11 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             p_raw.write_text("1\n00:00:00,500 --> 00:00:02,000\nB\n", encoding="utf-8")
             r_pre_srt = await client.post(
                 "/api/jobs/preflight",
-                json={"video_paths": [str(p_ja), str(p_raw)], "mode": "zh", "output_dir": ""},
+                json={
+                    "video_paths": [str(p_ja), str(p_raw)],
+                    "mode": "zh",
+                    "output_dir": "",
+                },
             )
             assert r_pre_srt.status_code == 200
             assert r_pre_srt.json()["existing_count"] == 1
@@ -736,17 +966,29 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             # Even with overwrite, batch conflict returns 409 and never schedules writing to `sample-x.srt`.
             r_ov_srt = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(p_ja), str(p_raw)], "mode": "zh", "output_dir": "", "on_exists": "overwrite"},
+                json={
+                    "video_paths": [str(p_ja), str(p_raw)],
+                    "mode": "zh",
+                    "output_dir": "",
+                    "on_exists": "overwrite",
+                },
             )
             assert r_ov_srt.status_code == 409
             r_ren_srt = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(p_ja), str(p_raw)], "mode": "zh", "output_dir": "", "on_exists": "rename"},
+                json={
+                    "video_paths": [str(p_ja), str(p_raw)],
+                    "mode": "zh",
+                    "output_dir": "",
+                    "on_exists": "rename",
+                },
             )
             assert r_ren_srt.status_code == 200
             out_names = sorted(
                 [
-                    Path((await client.get(f"/api/jobs/{jid}")).json()["output_path"]).name
+                    Path(
+                        (await client.get(f"/api/jobs/{jid}")).json()["output_path"]
+                    ).name
                     for jid in r_ren_srt.json()["ids"]
                 ]
             )
@@ -761,18 +1003,29 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             mv2.write_bytes(b"2")
             r_pre_dup = await client.post(
                 "/api/jobs/preflight",
-                json={"video_paths": [str(mv1), str(mv2)], "mode": "zh", "output_dir": str(empty_out)},
+                json={
+                    "video_paths": [str(mv1), str(mv2)],
+                    "mode": "zh",
+                    "output_dir": str(empty_out),
+                },
             )
             assert r_pre_dup.status_code == 200
             assert r_pre_dup.json()["existing_count"] == 1
             r_ren_dup = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(mv1), str(mv2)], "mode": "zh", "output_dir": str(empty_out), "on_exists": "rename"},
+                json={
+                    "video_paths": [str(mv1), str(mv2)],
+                    "mode": "zh",
+                    "output_dir": str(empty_out),
+                    "on_exists": "rename",
+                },
             )
             assert r_ren_dup.status_code == 200
             dup_outs = sorted(
                 [
-                    Path((await client.get(f"/api/jobs/{jid}")).json()["output_path"]).name
+                    Path(
+                        (await client.get(f"/api/jobs/{jid}")).json()["output_path"]
+                    ).name
                     for jid in r_ren_dup.json()["ids"]
                 ]
             )
@@ -781,16 +1034,26 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             # 7. Audit P0-3: Renamed SRT job keeps `sample-y.1.ass` on same-mode re-export & retranslate,
             # save-as avoids clobbering existing files, and active storage cleanup blocks reexport (409).
             y_in = tmp_path / "sample-y.srt"
-            y_in.write_text("1\n00:00:00,500 --> 00:00:02,000\n元の原文\n", encoding="utf-8")
+            y_in.write_text(
+                "1\n00:00:00,500 --> 00:00:02,000\n元の原文\n", encoding="utf-8"
+            )
             y_existing = tmp_path / "sample-y.ass"
             y_existing.write_text("必须保留的手工字幕\n", encoding="utf-8")
             r_y = await client.post(
                 "/api/jobs",
-                json={"video_paths": [str(y_in)], "mode": "zh", "output_dir": "", "on_exists": "rename"},
+                json={
+                    "video_paths": [str(y_in)],
+                    "mode": "zh",
+                    "output_dir": "",
+                    "on_exists": "rename",
+                },
             )
             y_id = r_y.json()["ids"][0]
             y_claimed = rt.store.start_run(y_id)
-            assert y_claimed is not None and Path(y_claimed["output_path"]).name == "sample-y.1.ass"
+            assert (
+                y_claimed is not None
+                and Path(y_claimed["output_path"]).name == "sample-y.1.ass"
+            )
             y_pub = publish_job_outputs(
                 ws,
                 job_id=y_id,
@@ -804,9 +1067,17 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
                 run_log_path=None,
                 on_exists="rename",
             )
-            rt.store.finish_run(y_id, str(y_claimed["run_id"]), status="done", subtitle_cue_count=1, generation_dir=str(y_pub.generation_dir))
+            rt.store.finish_run(
+                y_id,
+                str(y_claimed["run_id"]),
+                status="done",
+                subtitle_cue_count=1,
+                generation_dir=str(y_pub.generation_dir),
+            )
 
-            r_y_reexp = await client.post(f"/api/jobs/{y_id}/reexport", json={"mode": "zh", "output_dir": ""})
+            r_y_reexp = await client.post(
+                f"/api/jobs/{y_id}/reexport", json={"mode": "zh", "output_dir": ""}
+            )
             assert r_y_reexp.status_code == 200
             assert r_y_reexp.json()["output_name"] == "sample-y.1.ass"
             assert y_existing.read_text(encoding="utf-8") == "必须保留的手工字幕\n"
@@ -814,17 +1085,23 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             # Save-as into a directory that already contains `sample-y.ass` auto-numbers without overwriting.
             save_conflict_dir = tmp_path / "save_conflict"
             save_conflict_dir.mkdir()
-            (save_conflict_dir / "sample-y.ass").write_text("已有外部字幕\n", encoding="utf-8")
+            (save_conflict_dir / "sample-y.ass").write_text(
+                "已有外部字幕\n", encoding="utf-8"
+            )
             r_y_saveas = await client.post(
                 f"/api/jobs/{y_id}/reexport",
                 json={"mode": "bilingual", "output_dir": str(save_conflict_dir)},
             )
             assert r_y_saveas.status_code == 200
             assert r_y_saveas.json()["output_name"] == "sample-y.1.ass"
-            assert (save_conflict_dir / "sample-y.ass").read_text(encoding="utf-8") == "已有外部字幕\n"
+            assert (save_conflict_dir / "sample-y.ass").read_text(
+                encoding="utf-8"
+            ) == "已有外部字幕\n"
 
             # Retranslate preserves `sample-y.1.ass` and never targets `sample-y.ass`.
-            r_y_rt = await client.post(f"/api/jobs/{y_id}/retranslate", json={"mode": ""})
+            r_y_rt = await client.post(
+                f"/api/jobs/{y_id}/retranslate", json={"mode": ""}
+            )
             assert r_y_rt.status_code == 200
             assert Path(r_y_rt.json()["job"]["output_path"]).name == "sample-y.1.ass"
 
@@ -833,7 +1110,10 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
                 rt._storage_cleaning = True
             try:
                 assert (
-                    await client.post(f"/api/jobs/{y_id}/reexport", json={"mode": "zh", "output_dir": ""})
+                    await client.post(
+                        f"/api/jobs/{y_id}/reexport",
+                        json={"mode": "zh", "output_dir": ""},
+                    )
                 ).status_code == 409
             finally:
                 with rt._queue_cv:
@@ -868,13 +1148,18 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
 
     async def _scenario() -> None:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:2233") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://127.0.0.1:2233"
+        ) as client:
             # 1. Unknown job returns 404.
             r_404 = await client.get("/api/jobs/nonexistent_sub_job/subtitles")
             assert r_404.status_code == 404
 
             # 2. Queued job has empty generation_id and returns 409 JOB_NOT_DONE.
-            r_sub = await client.post("/api/jobs", json={"video_paths": [str(v1)], "mode": "zh", "output_dir": ""})
+            r_sub = await client.post(
+                "/api/jobs",
+                json={"video_paths": [str(v1)], "mode": "zh", "output_dir": ""},
+            )
             assert r_sub.status_code == 200
             jid = r_sub.json()["ids"][0]
             j_queued = (await client.get(f"/api/jobs/{jid}")).json()
@@ -896,7 +1181,12 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
                 mode="zh",
                 target_lang="简体中文",
                 cues=[
-                    {"start": 1.25, "end": 3.68, "speaker": "S01", "text": "傘を持っていってください。"},
+                    {
+                        "start": 1.25,
+                        "end": 3.68,
+                        "speaker": "S01",
+                        "text": "傘を持っていってください。",
+                    },
                     {"start": 4.0, "end": 5.5, "speaker": "", "text": "んっ"},
                 ],
                 translations=["请带上雨伞。", ""],
@@ -922,7 +1212,9 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
             assert r_exp_fail.json()["code"] == "JOB_NOT_DONE"
 
             # Simulate export retry: new run_id reuses the exact same generation_dir -> generation_id stays identical.
-            retried = rt.store.prepare_retry(jid, backend="llamacpp", target_lang="简体中文", max_workers=4)
+            retried = rt.store.prepare_retry(
+                jid, backend="llamacpp", target_lang="简体中文", max_workers=4
+            )
             assert retried is not None
             started_retry = rt.store.start_run(jid)
             assert started_retry is not None
@@ -942,7 +1234,10 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
             assert j_done["archive_available"] is True
 
             list_jobs = (await client.get("/api/jobs")).json()["jobs"]
-            assert any(item["job_id"] == jid and item["generation_id"] == orig_gen_id for item in list_jobs)
+            assert any(
+                item["job_id"] == jid and item["generation_id"] == orig_gen_id
+                for item in list_jobs
+            )
 
             r_ok = await client.get(f"/api/jobs/{jid}/subtitles")
             assert r_ok.status_code == 200
@@ -1018,11 +1313,16 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
                 _sse_send,
             )
             init_line = next(
-                ln for ln in b"".join(init_chunks).decode("utf-8").splitlines() if ln.startswith("data:")
+                ln
+                for ln in b"".join(init_chunks).decode("utf-8").splitlines()
+                if ln.startswith("data:")
             )
             init_event = json.loads(init_line[5:].strip())
             assert init_event["kind"] == "init"
-            assert any(item["job_id"] == jid and item["generation_id"] == orig_gen_id for item in init_event["jobs"])
+            assert any(
+                item["job_id"] == jid and item["generation_id"] == orig_gen_id
+                for item in init_event["jobs"]
+            )
 
             # 5. Storage cleanup mutual exclusion works in both directions.
             with rt._queue_cv:
@@ -1054,64 +1354,118 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
             orig_bi_bytes = bi_file.read_bytes()
 
             def _rewrite_verified_bilingual(payload_obj: dict[str, Any]) -> None:
-                bi_file.write_text(json.dumps(payload_obj, ensure_ascii=False), encoding="utf-8")
+                bi_file.write_text(
+                    json.dumps(payload_obj, ensure_ascii=False), encoding="utf-8"
+                )
                 man_obj = json.loads(orig_manifest_bytes.decode("utf-8"))
                 man_obj["files"][bi_file.name] = _sha256_file(bi_file)
-                manifest_path.write_text(json.dumps(man_obj, ensure_ascii=False), encoding="utf-8")
+                manifest_path.write_text(
+                    json.dumps(man_obj, ensure_ascii=False), encoding="utf-8"
+                )
 
             # 6a. Manifest missing bilingual_filename hash entry -> 409 CORRUPT_GENERATION.
             man_no_bi = json.loads(orig_manifest_bytes.decode("utf-8"))
             man_no_bi["files"].pop(bi_file.name, None)
-            manifest_path.write_text(json.dumps(man_no_bi, ensure_ascii=False), encoding="utf-8")
+            manifest_path.write_text(
+                json.dumps(man_no_bi, ensure_ascii=False), encoding="utf-8"
+            )
             r_no_bi_hash = await client.get(f"/api/jobs/{jid}/subtitles")
-            assert r_no_bi_hash.status_code == 409 and r_no_bi_hash.json()["code"] == "CORRUPT_GENERATION"
+            assert (
+                r_no_bi_hash.status_code == 409
+                and r_no_bi_hash.json()["code"] == "CORRUPT_GENERATION"
+            )
 
             # 6b. Valid hash but cue has null timestamp -> 409 CORRUPT_GENERATION (never 500).
             _rewrite_verified_bilingual(
-                {"schema": "bilingual_subtitles_v2", "metadata": {}, "cues": [{"id": 0, "start": None, "end": 1.0, "ja": "あ"}]}
+                {
+                    "schema": "bilingual_subtitles_v2",
+                    "metadata": {},
+                    "cues": [{"id": 0, "start": None, "end": 1.0, "ja": "あ"}],
+                }
             )
             r_null_ts = await client.get(f"/api/jobs/{jid}/subtitles")
-            assert r_null_ts.status_code == 409 and r_null_ts.json()["code"] == "CORRUPT_GENERATION"
+            assert (
+                r_null_ts.status_code == 409
+                and r_null_ts.json()["code"] == "CORRUPT_GENERATION"
+            )
 
             # 6c. Valid hash but cues list contains null record, float id, or huge int -> 409 CORRUPT_GENERATION.
-            _rewrite_verified_bilingual({"schema": "bilingual_subtitles_v2", "metadata": {}, "cues": [None]})
+            _rewrite_verified_bilingual(
+                {"schema": "bilingual_subtitles_v2", "metadata": {}, "cues": [None]}
+            )
             r_null_rec = await client.get(f"/api/jobs/{jid}/subtitles")
-            assert r_null_rec.status_code == 409 and r_null_rec.json()["code"] == "CORRUPT_GENERATION"
+            assert (
+                r_null_rec.status_code == 409
+                and r_null_rec.json()["code"] == "CORRUPT_GENERATION"
+            )
 
             _rewrite_verified_bilingual(
-                {"schema": "bilingual_subtitles_v2", "metadata": {}, "cues": [{"id": 0.8, "start": 0.0, "end": 1.0, "ja": "あ"}]}
+                {
+                    "schema": "bilingual_subtitles_v2",
+                    "metadata": {},
+                    "cues": [{"id": 0.8, "start": 0.0, "end": 1.0, "ja": "あ"}],
+                }
             )
             r_float_id = await client.get(f"/api/jobs/{jid}/subtitles")
-            assert r_float_id.status_code == 409 and r_float_id.json()["code"] == "CORRUPT_GENERATION"
+            assert (
+                r_float_id.status_code == 409
+                and r_float_id.json()["code"] == "CORRUPT_GENERATION"
+            )
 
             _rewrite_verified_bilingual(
-                {"schema": "bilingual_subtitles_v2", "metadata": {}, "cues": [{"id": 0, "start": 10**400, "end": 1.0, "ja": "あ"}]}
+                {
+                    "schema": "bilingual_subtitles_v2",
+                    "metadata": {},
+                    "cues": [{"id": 0, "start": 10**400, "end": 1.0, "ja": "あ"}],
+                }
             )
             r_overflow_ts = await client.get(f"/api/jobs/{jid}/subtitles")
-            assert r_overflow_ts.status_code == 409 and r_overflow_ts.json()["code"] == "CORRUPT_GENERATION"
+            assert (
+                r_overflow_ts.status_code == 409
+                and r_overflow_ts.json()["code"] == "CORRUPT_GENERATION"
+            )
 
             # Malformed asr_degraded_ranges metadata (string empty, inverted timestamps, unknown reason) -> 409.
             for bad_deg in (
-                [{"start": 0.0, "end": 4.0, "reason": "loop_detected", "empty": "false"}],
+                [
+                    {
+                        "start": 0.0,
+                        "end": 4.0,
+                        "reason": "loop_detected",
+                        "empty": "false",
+                    }
+                ],
                 [{"start": 5.0, "end": 1.0, "reason": "loop_detected", "empty": True}],
                 [{"start": 0.0, "end": 4.0, "reason": "other", "empty": True}],
             ):
                 _rewrite_verified_bilingual(
-                    {"schema": "bilingual_subtitles_v2", "metadata": {"asr_degraded_ranges": bad_deg}, "cues": []}
+                    {
+                        "schema": "bilingual_subtitles_v2",
+                        "metadata": {"asr_degraded_ranges": bad_deg},
+                        "cues": [],
+                    }
                 )
                 r_bad_deg = await client.get(f"/api/jobs/{jid}/subtitles")
-                assert r_bad_deg.status_code == 409 and r_bad_deg.json()["code"] == "CORRUPT_GENERATION"
+                assert (
+                    r_bad_deg.status_code == 409
+                    and r_bad_deg.json()["code"] == "CORRUPT_GENERATION"
+                )
 
             # 6d. Content mismatch against manifest SHA-256 -> 409 CORRUPT_GENERATION.
             manifest_path.write_bytes(orig_manifest_bytes)
-            bi_file.write_text('{"schema":"bilingual_subtitles_v2","cues":[]}', encoding="utf-8")
+            bi_file.write_text(
+                '{"schema":"bilingual_subtitles_v2","cues":[]}', encoding="utf-8"
+            )
             r_tampered = await client.get(f"/api/jobs/{jid}/subtitles")
             assert r_tampered.status_code == 409
             assert r_tampered.json()["code"] == "CORRUPT_GENERATION"
             bi_file.write_bytes(orig_bi_bytes)
 
             # 7. ja_only job returns empty translations and has_translation=False, then deleting job returns 410.
-            r_ja_sub = await client.post("/api/jobs", json={"video_paths": [str(v2)], "mode": "ja_only", "output_dir": ""})
+            r_ja_sub = await client.post(
+                "/api/jobs",
+                json={"video_paths": [str(v2)], "mode": "ja_only", "output_dir": ""},
+            )
             ja_jid = r_ja_sub.json()["ids"][0]
             ja_claimed = rt.store.start_run(ja_jid)
             assert ja_claimed is not None
@@ -1128,7 +1482,12 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
                 run_log_path=None,
                 metadata={
                     "asr_degraded_ranges": [
-                        {"start": 0.0, "end": 44.0, "reason": "loop_detected", "empty": True}
+                        {
+                            "start": 0.0,
+                            "end": 44.0,
+                            "reason": "loop_detected",
+                            "empty": True,
+                        }
                     ]
                 },
             )

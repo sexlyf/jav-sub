@@ -43,16 +43,22 @@ _HEX32_JSON_RE = re.compile(r"^[0-9a-f]{32}\.json$")
 _HEX64_JSON_RE = re.compile(r"^[0-9a-f]{64}\.json$")
 _GIT_REV_RE = re.compile(r"^[0-9a-f]{7,40}$")
 _KNOWN_LOG_FILE_RE = re.compile(r"^.*\.(?:log|log\.\d+)$", re.IGNORECASE)
-_RETIRED_CTC_ALIGNER_RE = re.compile(r"^ctc_aligner(?:[._][a-z0-9._-]+)?\.pt$", re.IGNORECASE)
+_RETIRED_CTC_ALIGNER_RE = re.compile(
+    r"^ctc_aligner(?:[._][a-z0-9._-]+)?\.pt$", re.IGNORECASE
+)
 
-_LEGACY_ASR_SCHEMAS = frozenset({"asr_result_cache_v1", "moss_asr_chunk_v1", "moss_asr_chunk_v2"})
+_LEGACY_ASR_SCHEMAS = frozenset(
+    {"asr_result_cache_v1", "moss_asr_chunk_v1", "moss_asr_chunk_v2"}
+)
 _LEGACY_V1_STAGES = frozenset({"text", "final"})
 _LLM_CACHE_SCHEMAS = frozenset({LLM_CACHE_SCHEMA, "llm_cue_cache_v1"})
 _OUTPUT_MANIFEST_SCHEMAS = frozenset({GENERATION_MANIFEST_SCHEMA})
 _OUTPUT_ARCHIVE_TOP_NAMES = frozenset({"latest.json", "generations"})
 
 _FLAT_MODEL_WEIGHT_EXTS = frozenset({".safetensors", ".gguf", ".bin", ".pt", ".pth"})
-_FLAT_MODEL_ALLOWED_EXTS = _FLAT_MODEL_WEIGHT_EXTS | frozenset({".json", ".tiktoken", ".model"})
+_FLAT_MODEL_ALLOWED_EXTS = _FLAT_MODEL_WEIGHT_EXTS | frozenset(
+    {".json", ".tiktoken", ".model"}
+)
 _FLAT_MODEL_ALLOWED_NAMES = frozenset(
     {
         "readme.md",
@@ -74,7 +80,9 @@ _FLAT_MODEL_ALLOWED_META_DIRS = frozenset({".cache", ".huggingface"})
 _OFFICIAL_RETIRED_FLAT_DIRS: frozenset[str] = frozenset(
     repo_dir_slug(repo).lower() for repo in OFFICIAL_RETIRED_HF_REPOS
 )
-_MOSS_FLAT_DIR_NAME = repo_dir_slug("jaykwok/MOSS-Transcribe-Diarize-JA-NSFW-GGUF").lower()
+_MOSS_FLAT_DIR_NAME = repo_dir_slug(
+    "jaykwok/MOSS-Transcribe-Diarize-JA-NSFW-GGUF"
+).lower()
 
 
 @dataclass(frozen=True)
@@ -138,7 +146,9 @@ STORAGE_CATEGORIES: tuple[StorageCategorySpec, ...] = (
     ),
 )
 
-VALID_STORAGE_CATEGORY_IDS: frozenset[str] = frozenset(spec.id for spec in STORAGE_CATEGORIES)
+VALID_STORAGE_CATEGORY_IDS: frozenset[str] = frozenset(
+    spec.id for spec in STORAGE_CATEGORIES
+)
 
 
 @dataclass(frozen=True)
@@ -180,7 +190,9 @@ def format_storage_size(num_bytes: int) -> str:
 
 def _scan_tree_lstat(root: Path, *, workspace_root: Path) -> tuple[int, int]:
     """Count `(logical_bytes, file_count)` without following symlinks/junctions or escaping workspace."""
-    if not root.exists() or has_reparse_point_between(root, workspace_root=workspace_root):
+    if not root.exists() or has_reparse_point_between(
+        root, workspace_root=workspace_root
+    ):
         return (0, 0)
     if root.is_file():
         try:
@@ -220,7 +232,9 @@ def _delete_file_safe(
 ) -> tuple[int, int, int]:
     if not target.exists():
         return (0, 0, 0)
-    if not is_safe_workspace_path(target, allowed_root=allowed_root, workspace_root=workspace_root):
+    if not is_safe_workspace_path(
+        target, allowed_root=allowed_root, workspace_root=workspace_root
+    ):
         return (0, 0, 1)
     try:
         size = int(os.lstat(target).st_size)
@@ -240,10 +254,14 @@ def _delete_tree_safe(
     """Stream-delete regular files & emptied dirs without loading huge directories into memory."""
     if not target.exists():
         return (0, 0, 0)
-    if not is_safe_workspace_path(target, allowed_root=allowed_root, workspace_root=workspace_root):
+    if not is_safe_workspace_path(
+        target, allowed_root=allowed_root, workspace_root=workspace_root
+    ):
         return (0, 0, 1)
     if target.is_file():
-        return _delete_file_safe(target, allowed_root=allowed_root, workspace_root=workspace_root)
+        return _delete_file_safe(
+            target, allowed_root=allowed_root, workspace_root=workspace_root
+        )
 
     freed_bytes = 0
     deleted_files = 0
@@ -292,7 +310,7 @@ def _read_json_dict(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
@@ -312,7 +330,12 @@ def _classify_legacy12_signature_json(path: Path) -> str:
         return "reject"
     schema = data.get("schema")
     stage = data.get("stage")
-    if isinstance(schema, str) and schema == "asr_result_cache_v1" and isinstance(stage, str) and stage in _LEGACY_V1_STAGES:
+    if (
+        isinstance(schema, str)
+        and schema == "asr_result_cache_v1"
+        and isinstance(stage, str)
+        and stage in _LEGACY_V1_STAGES
+    ):
         return "valid"
     return "reject"
 
@@ -364,7 +387,9 @@ def _classify_asr_cache_subdirs(
     """Classify `cache/asr/` subdirs into `([(legacy_dir, mode)], [active_v11_dir])`, skipping unknown entries."""
     legacy_dirs: list[tuple[Path, str]] = []
     active_json_dirs: list[Path] = []
-    if not asr_dir.is_dir() or has_reparse_point_between(asr_dir, workspace_root=workspace_root):
+    if not asr_dir.is_dir() or has_reparse_point_between(
+        asr_dir, workspace_root=workspace_root
+    ):
         return (legacy_dirs, active_json_dirs)
     try:
         entries = sorted(os.scandir(asr_dir), key=lambda e: e.name)
@@ -405,7 +430,9 @@ def _classify_asr_cache_subdirs(
                             if is_reparse_point(cp):
                                 has_unknown_child = True
                                 break
-                            if child.is_dir(follow_symlinks=False) and _HEX2_RE.fullmatch(child.name.lower()):
+                            if child.is_dir(
+                                follow_symlinks=False
+                            ) and _HEX2_RE.fullmatch(child.name.lower()):
                                 if any(cp.iterdir()):
                                     has_any_file = True
                                     break
@@ -425,7 +452,9 @@ def _collect_verified_output_archive_files(
     workspace_root: Path,
 ) -> tuple[list[Path], list[Path]] | None:
     """Verify `outputs/<dir>` strictly matches v1.1.x archive manifest; return `(files_to_delete, dirs_to_prune)` or None."""
-    if not candidate.is_dir() or has_reparse_point_between(candidate, workspace_root=workspace_root):
+    if not candidate.is_dir() or has_reparse_point_between(
+        candidate, workspace_root=workspace_root
+    ):
         return None
     try:
         entries = list(os.scandir(candidate))
@@ -453,7 +482,9 @@ def _collect_verified_output_archive_files(
         if latest is None:
             return None
         manifest_obj = latest.get("manifest")
-        if not isinstance(latest.get("generation"), str) or not _json_schema_in(manifest_obj, _OUTPUT_MANIFEST_SCHEMAS):
+        if not isinstance(latest.get("generation"), str) or not _json_schema_in(
+            manifest_obj, _OUTPUT_MANIFEST_SCHEMAS
+        ):
             return None
         files_to_delete.append(latest_path)
         has_valid_marker = True
@@ -480,14 +511,22 @@ def _collect_verified_output_archive_files(
                 return None
             allowed_names: set[str] = {"manifest.json"}
             for fname in raw_files.keys():
-                if not isinstance(fname, str) or not fname or "/" in fname or "\\" in fname or fname in (".", ".."):
+                if (
+                    not isinstance(fname, str)
+                    or not fname
+                    or "/" in fname
+                    or "\\" in fname
+                    or fname in (".", "..")
+                ):
                     return None
                 allowed_names.add(fname)
             try:
                 with os.scandir(gp) as git:
                     for f_entry in git:
                         fp = Path(f_entry.path)
-                        if is_reparse_point(fp) or not f_entry.is_file(follow_symlinks=False):
+                        if is_reparse_point(fp) or not f_entry.is_file(
+                            follow_symlinks=False
+                        ):
                             return None
                         if f_entry.name not in allowed_names:
                             return None
@@ -506,7 +545,9 @@ def _collect_verified_output_archive_files(
 
 def _is_cleanable_flat_model_dir(candidate: Path, *, workspace_root: Path) -> bool:
     """Verify a retired flat model directory contains real model assets and zero unknown user files."""
-    if not candidate.is_dir() or has_reparse_point_between(candidate, workspace_root=workspace_root):
+    if not candidate.is_dir() or has_reparse_point_between(
+        candidate, workspace_root=workspace_root
+    ):
         return False
     has_weight_asset = False
     stack: list[Path] = [candidate]
@@ -520,7 +561,10 @@ def _is_cleanable_flat_model_dir(candidate: Path, *, workspace_root: Path) -> bo
                         return False
                     low = entry.name.lower()
                     if entry.is_dir(follow_symlinks=False):
-                        if current == candidate and low in _FLAT_MODEL_ALLOWED_META_DIRS:
+                        if (
+                            current == candidate
+                            and low in _FLAT_MODEL_ALLOWED_META_DIRS
+                        ):
                             stack.append(ep)
                             continue
                         if current != candidate:
@@ -534,7 +578,10 @@ def _is_cleanable_flat_model_dir(candidate: Path, *, workspace_root: Path) -> bo
                     ext = Path(low).suffix
                     if ext in _FLAT_MODEL_WEIGHT_EXTS:
                         has_weight_asset = True
-                    elif ext not in _FLAT_MODEL_ALLOWED_EXTS and low not in _FLAT_MODEL_ALLOWED_NAMES:
+                    elif (
+                        ext not in _FLAT_MODEL_ALLOWED_EXTS
+                        and low not in _FLAT_MODEL_ALLOWED_NAMES
+                    ):
                         return False
         except OSError:
             return False
@@ -648,7 +695,9 @@ def _scan_obsolete_models(
     """Enumerate unused managed/retired model weights strictly excluding active & unknown user files."""
     if not protection.model_protection_ok:
         return ([], protection.model_protection_reason)
-    if not paths.models_dir.is_dir() or has_reparse_point_between(paths.models_dir, workspace_root=paths.root):
+    if not paths.models_dir.is_dir() or has_reparse_point_between(
+        paths.models_dir, workspace_root=paths.root
+    ):
         return ([], "")
 
     protected_norm = _normalize_path_set(protection.protected_model_files)
@@ -664,7 +713,9 @@ def _scan_obsolete_models(
 
     # 1. `models/asr-managed/`: strictly valid git-rev subdirs and `.gguf`/`.part` files, protected per-file.
     managed_root = paths.models_dir / "asr-managed"
-    if managed_root.is_dir() and not has_reparse_point_between(managed_root, workspace_root=paths.root):
+    if managed_root.is_dir() and not has_reparse_point_between(
+        managed_root, workspace_root=paths.root
+    ):
         try:
             managed_entries = sorted(os.scandir(managed_root), key=lambda e: e.name)
         except OSError:
@@ -702,7 +753,9 @@ def _scan_obsolete_models(
                 with os.scandir(ep) as it:
                     for sub in it:
                         sp = Path(sub.path)
-                        if is_reparse_point(sp) or not sub.is_file(follow_symlinks=False):
+                        if is_reparse_point(sp) or not sub.is_file(
+                            follow_symlinks=False
+                        ):
                             has_protected_or_unknown = True
                             continue
                         if not _is_managed_weight_filename(sub.name):
@@ -716,13 +769,17 @@ def _scan_obsolete_models(
                 has_protected_or_unknown = True
 
             if not protection.active_asr_present:
-                rev_weight_files = [f for f in rev_weight_files if f.name.lower().endswith(".part")]
+                rev_weight_files = [
+                    f for f in rev_weight_files if f.name.lower().endswith(".part")
+                ]
                 has_protected_or_unknown = True
             if not rev_weight_files:
                 continue
 
             if not has_protected_or_unknown:
-                total_sz = sum(int(os.lstat(f).st_size) for f in rev_weight_files if f.exists())
+                total_sz = sum(
+                    int(os.lstat(f).st_size) for f in rev_weight_files if f.exists()
+                )
                 short_rev = entry.name[:7]
                 items.append(
                     ObsoleteModelItem(
@@ -787,8 +844,12 @@ def _scan_obsolete_models(
         if is_reparse_point(ep):
             continue
         low = entry.name.lower()
-        is_retired_flat_dir = entry.is_dir(follow_symlinks=False) and low in _OFFICIAL_RETIRED_FLAT_DIRS
-        is_retired_ctc_file = entry.is_file(follow_symlinks=False) and bool(_RETIRED_CTC_ALIGNER_RE.fullmatch(low))
+        is_retired_flat_dir = (
+            entry.is_dir(follow_symlinks=False) and low in _OFFICIAL_RETIRED_FLAT_DIRS
+        )
+        is_retired_ctc_file = entry.is_file(follow_symlinks=False) and bool(
+            _RETIRED_CTC_ALIGNER_RE.fullmatch(low)
+        )
         is_superseded_moss_flat = (
             entry.is_dir(follow_symlinks=False)
             and low == _MOSS_FLAT_DIR_NAME
@@ -796,7 +857,9 @@ def _scan_obsolete_models(
         )
         if not (is_retired_flat_dir or is_retired_ctc_file or is_superseded_moss_flat):
             continue
-        if ep.is_dir() and not _is_cleanable_flat_model_dir(ep, workspace_root=paths.root):
+        if ep.is_dir() and not _is_cleanable_flat_model_dir(
+            ep, workspace_root=paths.root
+        ):
             continue
         if _is_protected_file(ep):
             continue
@@ -812,7 +875,11 @@ def _scan_obsolete_models(
         label = (
             f"MOSS 旧平铺目录 ({entry.name})"
             if is_superseded_moss_flat
-            else (f"旧版对齐权重 ({entry.name})" if ep.is_file() else f"旧版模型目录 ({entry.name})")
+            else (
+                f"旧版对齐权重 ({entry.name})"
+                if ep.is_file()
+                else f"旧版模型目录 ({entry.name})"
+            )
         )
         items.append(
             ObsoleteModelItem(
@@ -847,7 +914,7 @@ def _is_ceiling_json_file(path: Path) -> bool:
             isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool)
             for k, v in data.items()
         )
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
 
 
@@ -878,7 +945,9 @@ def _run_scoped_rule(
     target = rule.path
     if not target.exists():
         return (0, 0, 0)
-    if not is_safe_workspace_path(target, allowed_root=rule.allowed_root, workspace_root=paths.root):
+    if not is_safe_workspace_path(
+        target, allowed_root=rule.allowed_root, workspace_root=paths.root
+    ):
         return (0, 0, 1 if execute else 0)
 
     mode = rule.mode
@@ -894,6 +963,7 @@ def _run_scoped_rule(
         )
 
     if mode == "uv_cache":
+
         def _scan_uv_contents() -> tuple[int, int]:
             b, c = _scan_tree_lstat(target, workspace_root=paths.root)
             lock_file = target / ".lock"
@@ -928,7 +998,9 @@ def _run_scoped_rule(
             logger.warning("执行 uv cache clean 失败，已跳过 cache/uv：%s", exc)
             return (0, 0, max(1, before_c))
         if res.returncode != 0:
-            logger.warning("uv cache clean 返回非零退出码 %s，已跳过 cache/uv。", res.returncode)
+            logger.warning(
+                "uv cache clean 返回非零退出码 %s，已跳过 cache/uv。", res.returncode
+            )
             return (0, 0, max(1, before_c))
         after_b, after_c = _scan_uv_contents()
         return (max(0, before_b - after_b), max(0, before_c - after_c), 0)
@@ -990,7 +1062,9 @@ def _run_scoped_rule(
                         with os.scandir(bp) as bit:
                             for entry in bit:
                                 ep = Path(entry.path)
-                                if is_reparse_point(ep) or not entry.is_file(follow_symlinks=False):
+                                if is_reparse_point(ep) or not entry.is_file(
+                                    follow_symlinks=False
+                                ):
                                     continue
                                 if not _HEX64_JSON_RE.fullmatch(entry.name.lower()):
                                     continue
@@ -1046,7 +1120,9 @@ def _run_scoped_rule(
                         with os.scandir(bp) as bit:
                             for entry in bit:
                                 ep = Path(entry.path)
-                                if is_reparse_point(ep) or not entry.is_file(follow_symlinks=False):
+                                if is_reparse_point(ep) or not entry.is_file(
+                                    follow_symlinks=False
+                                ):
                                     continue
                                 if not _HEX32_JSON_RE.fullmatch(entry.name.lower()):
                                     continue
@@ -1084,7 +1160,9 @@ def _run_scoped_rule(
         return (total_b, total_c, skipped)
 
     if mode == "output_archive":
-        verified = _collect_verified_output_archive_files(target, workspace_root=paths.root)
+        verified = _collect_verified_output_archive_files(
+            target, workspace_root=paths.root
+        )
         if verified is None:
             return (0, 0, 1 if execute else 0)
         files_to_delete, dirs_to_prune = verified
@@ -1099,7 +1177,9 @@ def _run_scoped_rule(
                 except OSError:
                     pass
             else:
-                b, c, s = _delete_file_safe(fp, allowed_root=rule.allowed_root, workspace_root=paths.root)
+                b, c, s = _delete_file_safe(
+                    fp, allowed_root=rule.allowed_root, workspace_root=paths.root
+                )
                 total_b += b
                 total_c += c
                 skipped += s
@@ -1174,7 +1254,9 @@ def _build_category_plans(
     )
 
     # 1. legacy_asr_cache (retired v1.0.x/early v1.1.x ASR JSON + retired LLM ceiling files)
-    legacy_rules = tuple(_ScopedRule(d, paths.asr_cache_dir, mode) for d, mode in legacy_asr_dirs)
+    legacy_rules = tuple(
+        _ScopedRule(d, paths.asr_cache_dir, mode) for d, mode in legacy_asr_dirs
+    )
     legacy_extra_files: list[tuple[Path, Path]] = []
     llm_safe = paths.llm_cache_dir.is_dir() and not has_reparse_point_between(
         paths.llm_cache_dir, workspace_root=paths.root
@@ -1187,9 +1269,15 @@ def _build_category_plans(
 
     # 2. temp_and_uv
     temp_rules: list[_ScopedRule] = []
-    if paths.chunks_tmp_dir.is_dir() and not has_reparse_point_between(paths.chunks_tmp_dir, workspace_root=paths.root):
-        temp_rules.append(_ScopedRule(paths.chunks_tmp_dir, paths.chunks_tmp_dir, "all_keep_root"))
-    if paths.jobs_tmp_dir.is_dir() and not has_reparse_point_between(paths.jobs_tmp_dir, workspace_root=paths.root):
+    if paths.chunks_tmp_dir.is_dir() and not has_reparse_point_between(
+        paths.chunks_tmp_dir, workspace_root=paths.root
+    ):
+        temp_rules.append(
+            _ScopedRule(paths.chunks_tmp_dir, paths.chunks_tmp_dir, "all_keep_root")
+        )
+    if paths.jobs_tmp_dir.is_dir() and not has_reparse_point_between(
+        paths.jobs_tmp_dir, workspace_root=paths.root
+    ):
         keep_tmp = protection.protected_tmp_ids | protection.failed_tmp_ids
         try:
             for entry in sorted(os.scandir(paths.jobs_tmp_dir), key=lambda e: e.name):
@@ -1202,16 +1290,24 @@ def _build_category_plans(
     pending_update = paths.updates_tmp_dir / "pending-update.json"
     if (
         paths.updates_tmp_dir.is_dir()
-        and not has_reparse_point_between(paths.updates_tmp_dir, workspace_root=paths.root)
+        and not has_reparse_point_between(
+            paths.updates_tmp_dir, workspace_root=paths.root
+        )
         and not pending_update.exists()
     ):
-        temp_rules.append(_ScopedRule(paths.updates_tmp_dir, paths.updates_tmp_dir, "all_keep_root"))
-    if paths.uv_cache_dir.is_dir() and not has_reparse_point_between(paths.uv_cache_dir, workspace_root=paths.root):
+        temp_rules.append(
+            _ScopedRule(paths.updates_tmp_dir, paths.updates_tmp_dir, "all_keep_root")
+        )
+    if paths.uv_cache_dir.is_dir() and not has_reparse_point_between(
+        paths.uv_cache_dir, workspace_root=paths.root
+    ):
         temp_rules.append(_ScopedRule(paths.uv_cache_dir, paths.cache_dir, "uv_cache"))
 
     # 3. old_logs
     log_rules: list[_ScopedRule] = []
-    if paths.logs_dir.is_dir() and not has_reparse_point_between(paths.logs_dir, workspace_root=paths.root):
+    if paths.logs_dir.is_dir() and not has_reparse_point_between(
+        paths.logs_dir, workspace_root=paths.root
+    ):
         log_rules.append(_ScopedRule(paths.logs_dir, paths.logs_dir, "old_logs"))
 
     # 4. asr_cache (SQLite DB + sidecars + remaining active v1.1.x 24-hex JSON buckets)
@@ -1221,50 +1317,76 @@ def _build_category_plans(
             p = paths.asr_cache_dir / f"{ASR_CACHE_DB_NAME}{suffix}"
             if p.is_file() and not is_reparse_point(p):
                 asr_db_files.append((p, paths.asr_cache_dir))
-    asr_rules = tuple(_ScopedRule(d, paths.asr_cache_dir, "bucket_asr") for d in active_asr_json_dirs)
+    asr_rules = tuple(
+        _ScopedRule(d, paths.asr_cache_dir, "bucket_asr") for d in active_asr_json_dirs
+    )
 
     # 5. llm_cache
     llm_rules: list[_ScopedRule] = []
     llm_extra_files: list[tuple[Path, Path]] = []
     if llm_safe:
-        llm_rules.append(_ScopedRule(paths.llm_cache_dir, paths.llm_cache_dir, "llm_cache"))
+        llm_rules.append(
+            _ScopedRule(paths.llm_cache_dir, paths.llm_cache_dir, "llm_cache")
+        )
         ceiling_file = paths.llm_cache_dir / "max_tokens.json"
         if _is_ceiling_json_file(ceiling_file):
             llm_extra_files.append((ceiling_file, paths.llm_cache_dir))
 
     # 6. failed_and_leftovers
     failed_rules: list[_ScopedRule] = []
-    if paths.jobs_tmp_dir.is_dir() and not has_reparse_point_between(paths.jobs_tmp_dir, workspace_root=paths.root):
+    if paths.jobs_tmp_dir.is_dir() and not has_reparse_point_between(
+        paths.jobs_tmp_dir, workspace_root=paths.root
+    ):
         only_failed = protection.failed_tmp_ids - protection.protected_tmp_ids
         for jid in sorted(only_failed):
             cand = paths.jobs_tmp_dir / jid
             if cand.exists() and not is_reparse_point(cand):
-                failed_rules.append(_ScopedRule(cand, paths.jobs_tmp_dir, "all_rm_root"))
-    if (
-        paths.upgrade_leftovers_dir.is_dir()
-        and not has_reparse_point_between(paths.upgrade_leftovers_dir, workspace_root=paths.root)
+                failed_rules.append(
+                    _ScopedRule(cand, paths.jobs_tmp_dir, "all_rm_root")
+                )
+    if paths.upgrade_leftovers_dir.is_dir() and not has_reparse_point_between(
+        paths.upgrade_leftovers_dir, workspace_root=paths.root
     ):
-        failed_rules.append(_ScopedRule(paths.upgrade_leftovers_dir, paths.upgrade_leftovers_dir, "all_keep_root"))
+        failed_rules.append(
+            _ScopedRule(
+                paths.upgrade_leftovers_dir,
+                paths.upgrade_leftovers_dir,
+                "all_keep_root",
+            )
+        )
 
     # 7. outputs (re-verified manifest-listed files only, never blind recursive delete)
     output_rules: list[_ScopedRule] = []
-    if paths.outputs_dir.is_dir() and not has_reparse_point_between(paths.outputs_dir, workspace_root=paths.root):
+    if paths.outputs_dir.is_dir() and not has_reparse_point_between(
+        paths.outputs_dir, workspace_root=paths.root
+    ):
         try:
             for entry in sorted(os.scandir(paths.outputs_dir), key=lambda e: e.name):
                 ep = Path(entry.path)
                 if entry.name in protection.protected_output_dirs:
                     continue
-                if _collect_verified_output_archive_files(ep, workspace_root=paths.root) is not None:
-                    output_rules.append(_ScopedRule(ep, paths.outputs_dir, "output_archive"))
+                if (
+                    _collect_verified_output_archive_files(
+                        ep, workspace_root=paths.root
+                    )
+                    is not None
+                ):
+                    output_rules.append(
+                        _ScopedRule(ep, paths.outputs_dir, "output_archive")
+                    )
         except OSError:
             pass
 
     return {
-        "legacy_asr_cache": _CategoryPlan(rules=legacy_rules, extra_files=tuple(legacy_extra_files)),
+        "legacy_asr_cache": _CategoryPlan(
+            rules=legacy_rules, extra_files=tuple(legacy_extra_files)
+        ),
         "temp_and_uv": _CategoryPlan(rules=tuple(temp_rules)),
         "old_logs": _CategoryPlan(rules=tuple(log_rules)),
         "asr_cache": _CategoryPlan(rules=asr_rules, extra_files=tuple(asr_db_files)),
-        "llm_cache": _CategoryPlan(rules=tuple(llm_rules), extra_files=tuple(llm_extra_files)),
+        "llm_cache": _CategoryPlan(
+            rules=tuple(llm_rules), extra_files=tuple(llm_extra_files)
+        ),
         "failed_and_leftovers": _CategoryPlan(rules=tuple(failed_rules)),
         "outputs": _CategoryPlan(rules=tuple(output_rules)),
     }
@@ -1281,20 +1403,26 @@ def _evaluate_plan(
     total_c = 0
     total_s = 0
     for rule in plan.rules:
-        b, c, s = _run_scoped_rule(rule, paths=paths, cutoff_ts=cutoff_ts, execute=execute)
+        b, c, s = _run_scoped_rule(
+            rule, paths=paths, cutoff_ts=cutoff_ts, execute=execute
+        )
         total_b += b
         total_c += c
         total_s += s
     for fp, allowed_root in plan.extra_files:
         if not execute:
-            if fp.is_file() and is_safe_workspace_path(fp, allowed_root=allowed_root, workspace_root=paths.root):
+            if fp.is_file() and is_safe_workspace_path(
+                fp, allowed_root=allowed_root, workspace_root=paths.root
+            ):
                 try:
                     total_b += int(os.lstat(fp).st_size)
                     total_c += 1
                 except OSError:
                     pass
         else:
-            b, c, s = _delete_file_safe(fp, allowed_root=allowed_root, workspace_root=paths.root)
+            b, c, s = _delete_file_safe(
+                fp, allowed_root=allowed_root, workspace_root=paths.root
+            )
             total_b += b
             total_c += c
             total_s += s
@@ -1321,7 +1449,9 @@ def scan_storage(
     recommended_files = 0
 
     for spec in STORAGE_CATEGORIES:
-        b, c, _ = _evaluate_plan(plans[spec.id], paths=paths, cutoff_ts=cutoff_ts, execute=False)
+        b, c, _ = _evaluate_plan(
+            plans[spec.id], paths=paths, cutoff_ts=cutoff_ts, execute=False
+        )
         reclaimable_bytes += b
         reclaimable_files += c
         if spec.default_checked:
@@ -1346,7 +1476,9 @@ def scan_storage(
     reclaimable_bytes += obs_bytes
     reclaimable_files += obs_files
 
-    models_total_bytes, models_total_files = _scan_tree_lstat(paths.models_dir, workspace_root=paths.root)
+    models_total_bytes, models_total_files = _scan_tree_lstat(
+        paths.models_dir, workspace_root=paths.root
+    )
     protected_bytes = max(0, models_total_bytes - obs_bytes)
     protected_files = max(0, models_total_files - obs_files)
 
@@ -1408,7 +1540,11 @@ def validate_cleanup_selection(
         mid = str(raw or "").strip()
         if not mid or ".." in mid or "\\" in mid:
             raise ValueError(f"非法的模型清理标识：{mid}")
-        if not (mid.startswith("asr-managed:") or mid.startswith("hub:") or mid.startswith("flat:")):
+        if not (
+            mid.startswith("asr-managed:")
+            or mid.startswith("hub:")
+            or mid.startswith("flat:")
+        ):
             raise ValueError(f"未知的模型清理标识：{mid}")
         if mid not in seen_models:
             seen_models.add(mid)
@@ -1440,7 +1576,9 @@ def clean_storage(
     skipped_files = 0
 
     for cid in clean_cats:
-        b, c, s = _evaluate_plan(plans[cid], paths=paths, cutoff_ts=cutoff_ts, execute=True)
+        b, c, s = _evaluate_plan(
+            plans[cid], paths=paths, cutoff_ts=cutoff_ts, execute=True
+        )
         freed_bytes += b
         deleted_files += c
         skipped_files += s
@@ -1472,7 +1610,9 @@ def clean_storage(
                 parent = item.path.parent
                 if (
                     parent != managed_root
-                    and is_safe_workspace_path(parent, allowed_root=managed_root, workspace_root=paths.root)
+                    and is_safe_workspace_path(
+                        parent, allowed_root=managed_root, workspace_root=paths.root
+                    )
                     and parent.is_dir()
                 ):
                     try:
@@ -1481,7 +1621,9 @@ def clean_storage(
                         pass
                 continue
             if item.kind == "flat" and item.path is not None:
-                if item.path.is_dir() and not _is_cleanable_flat_model_dir(item.path, workspace_root=paths.root):
+                if item.path.is_dir() and not _is_cleanable_flat_model_dir(
+                    item.path, workspace_root=paths.root
+                ):
                     skipped_files += 1
                     continue
                 b, c, s = _delete_tree_safe(

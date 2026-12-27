@@ -106,7 +106,10 @@ def format_network_error(exc: Exception, *, action: str) -> tuple[str, str]:
         if is_rate_limit_response(exc.response):
             return (f"{action}失败：请求过于频繁，请稍后重试或切换网络代理", raw)
         if code == 403:
-            return (f"{action}失败：远端拒绝访问（HTTP 403），请检查网络或代理设置", raw)
+            return (
+                f"{action}失败：远端拒绝访问（HTTP 403），请检查网络或代理设置",
+                raw,
+            )
         if code == 404:
             return (f"{action}失败：未找到远端发布信息（HTTP 404）", raw)
         if code >= 500:
@@ -173,7 +176,9 @@ def _find_local_gguf(
             candidate = (paths.root / candidate).resolve()
         if candidate.is_file() and candidate.stat().st_size > 0:
             return candidate
-        raise AppError("MODEL_FILE_MISSING", f"指定的本地模型文件不存在或为空：{candidate}")
+        raise AppError(
+            "MODEL_FILE_MISSING", f"指定的本地模型文件不存在或为空：{candidate}"
+        )
 
     direct = paths.models_dir / repo_dir_slug(repo_id) / filename
     if direct.is_file() and direct.stat().st_size > 0:
@@ -214,7 +219,9 @@ OFFICIAL_ACTIVE_HF_REPOS: frozenset[str] = frozenset(
         "tencent/hy-mt3-7b-gguf",
     }
 )
-OFFICIAL_MANAGED_HF_REPOS: frozenset[str] = OFFICIAL_RETIRED_HF_REPOS | OFFICIAL_ACTIVE_HF_REPOS
+OFFICIAL_MANAGED_HF_REPOS: frozenset[str] = (
+    OFFICIAL_RETIRED_HF_REPOS | OFFICIAL_ACTIVE_HF_REPOS
+)
 
 
 def is_known_managed_hf_repo(repo_id: str) -> bool:
@@ -344,8 +351,14 @@ def _strategy_paths_are_safe(
         if tpath.is_dir() and is_reparse_point(tpath):
             return False
         try:
-            resolved = tpath.resolve() if not tpath.is_symlink() else tpath.parent.resolve() / tpath.name
-            if not resolved.is_relative_to(hub_root) or not resolved.is_relative_to(repo_root):
+            resolved = (
+                tpath.resolve()
+                if not tpath.is_symlink()
+                else tpath.parent.resolve() / tpath.name
+            )
+            if not resolved.is_relative_to(hub_root) or not resolved.is_relative_to(
+                repo_root
+            ):
                 return False
         except OSError:
             return False
@@ -369,11 +382,15 @@ def scan_hub_obsolete_revisions(
     protected_repo_ids: set[str],
 ) -> tuple[list[HubObsoleteRevision], bool]:
     """Identify obsolete revisions inside `models/hub/` strictly within exact official managed HF repos."""
-    if not hub_dir.is_dir() or has_reparse_point_between(hub_dir, workspace_root=workspace_root):
+    if not hub_dir.is_dir() or has_reparse_point_between(
+        hub_dir, workspace_root=workspace_root
+    ):
         return ([], True)
     hub_root = hub_dir.resolve()
     protected_norm = _normalize_protected_set(protected_files)
-    protected_repos_low = {str(r).strip().lower() for r in protected_repo_ids if str(r).strip()}
+    protected_repos_low = {
+        str(r).strip().lower() for r in protected_repo_ids if str(r).strip()
+    }
 
     try:
         from huggingface_hub import scan_cache_dir
@@ -474,7 +491,11 @@ def delete_hub_obsolete_revisions(
     protected_repo_ids: set[str],
 ) -> tuple[int, int, int]:
     """Re-verify and delete selected obsolete HF Hub revisions, measuring actual bytes/files removed."""
-    if not targets or not hub_dir.is_dir() or has_reparse_point_between(hub_dir, workspace_root=workspace_root):
+    if (
+        not targets
+        or not hub_dir.is_dir()
+        or has_reparse_point_between(hub_dir, workspace_root=workspace_root)
+    ):
         return (0, 0, len(targets))
     hub_root = hub_dir.resolve()
     protected_norm = _normalize_protected_set(protected_files)
@@ -486,7 +507,9 @@ def delete_hub_obsolete_revisions(
     )
     if not ok:
         return (0, 0, len(targets))
-    valid_by_key = {(item.repo_id.lower(), item.commit_hash): item for item in valid_items}
+    valid_by_key = {
+        (item.repo_id.lower(), item.commit_hash): item for item in valid_items
+    }
 
     try:
         from huggingface_hub import scan_cache_dir
@@ -524,7 +547,11 @@ def delete_hub_obsolete_revisions(
             after_b, after_c = _scan_dir_lstat_bytes_files(repo_root)
             actual_b = max(0, before_b - after_b)
             actual_c = max(0, before_c - after_c)
-            if actual_b == 0 and actual_c == 0 and int(getattr(strategy, "expected_freed_size", 0) or 0) > 0:
+            if (
+                actual_b == 0
+                and actual_c == 0
+                and int(getattr(strategy, "expected_freed_size", 0) or 0) > 0
+            ):
                 skipped += len(rev_items)
             else:
                 freed_total += actual_b
@@ -600,7 +627,9 @@ def resolve_gguf_files(
 
 
 def _server_exe_in_dir(directory: Path) -> Path | None:
-    names = ("llama-server.exe", "llama-server") if os.name == "nt" else ("llama-server",)
+    names = (
+        ("llama-server.exe", "llama-server") if os.name == "nt" else ("llama-server",)
+    )
     for name in names:
         candidate = directory / name
         if candidate.is_file():
@@ -608,7 +637,9 @@ def _server_exe_in_dir(directory: Path) -> Path | None:
     return None
 
 
-def _runtime_missing_reason(runtime_dir: Path, *, require_ggml_dlls: bool = True) -> str | None:
+def _runtime_missing_reason(
+    runtime_dir: Path, *, require_ggml_dlls: bool = True
+) -> str | None:
     if not runtime_dir.is_dir():
         return "missing_dir"
     if _server_exe_in_dir(runtime_dir) is None:
@@ -621,10 +652,12 @@ def _runtime_missing_reason(runtime_dir: Path, *, require_ggml_dlls: bool = True
                 return "corrupt_meta"
             if meta.get("tag") not in ("", PINNED_LLAMACPP_ABI_TAG):
                 return "version_mismatch"
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return "corrupt_meta"
     if os.name == "nt":
-        if require_ggml_dlls and not all((runtime_dir / dll).is_file() for dll in REQUIRED_GGML_DLLS):
+        if require_ggml_dlls and not all(
+            (runtime_dir / dll).is_file() for dll in REQUIRED_GGML_DLLS
+        ):
             return "missing_ggml_dlls"
         if not (runtime_dir / REQUIRED_CUDA_DLL).is_file():
             return "missing_cudart"
@@ -667,7 +700,8 @@ def probe_llama_cuda_devices(server_exe: Path) -> list[str]:
     devices = [
         line.strip()
         for line in combined.splitlines()
-        if "cuda" in line.lower() and ("mib" in line.lower() or "nvidia" in line.lower())
+        if "cuda" in line.lower()
+        and ("mib" in line.lower() or "nvidia" in line.lower())
     ]
     return devices
 
@@ -733,13 +767,17 @@ def stream_download_verified(
                 raise (
                     on_mismatch(exp_sha, actual_sha)
                     if on_mismatch is not None
-                    else ValueError(f"SHA-256 校验失败（期望 {exp_sha[:12]}，实际 {actual_sha[:12]}）")
+                    else ValueError(
+                        f"SHA-256 校验失败（期望 {exp_sha[:12]}，实际 {actual_sha[:12]}）"
+                    )
                 )
             if expected_bytes > 0 and downloaded != expected_bytes:
                 raise (
                     on_incomplete(downloaded, expected_bytes)
                     if on_incomplete is not None
-                    else ValueError(f"下载大小异常（{downloaded} / {expected_bytes} 字节）")
+                    else ValueError(
+                        f"下载大小异常（{downloaded} / {expected_bytes} 字节）"
+                    )
                 )
             if expected_bytes == 0 and on_incomplete is not None and downloaded <= 0:
                 raise on_incomplete(downloaded, expected_bytes)
@@ -784,7 +822,11 @@ def _download_verified_zip(
         now = time.monotonic()
         if on_status is not None and now - last_report >= 0.6:
             last_report = now
-            detail = f"{downloaded * 100.0 / total:.0f}%" if total > 0 else f"{downloaded // (1024 * 1024)} MB"
+            detail = (
+                f"{downloaded * 100.0 / total:.0f}%"
+                if total > 0
+                else f"{downloaded // (1024 * 1024)} MB"
+            )
             on_status(f"下载 {label} ({detail})")
 
     stream_download_verified(
@@ -799,7 +841,9 @@ def _download_verified_zip(
             "RUNTIME_CHECKSUM_MISMATCH",
             f"{label} SHA-256 校验不匹配（期望 {exp[:12]}...，实际 {act[:12]}...）",
         ),
-        on_failed=lambda exc: AppError("RUNTIME_DOWNLOAD_FAILED", f"下载 {label} 失败：{exc}"),
+        on_failed=lambda exc: AppError(
+            "RUNTIME_DOWNLOAD_FAILED", f"下载 {label} 失败：{exc}"
+        ),
     )
 
 
@@ -819,10 +863,14 @@ def _extract_zip_flat_or_safe(zip_path: Path, target_dir: Path) -> None:
             if strip_first:
                 rel_parts = rel_parts[1:]
             if not rel_parts or any(p in ("..", ".") or ":" in p for p in rel_parts):
-                raise AppError("ARCHIVE_UNSAFE_PATH", f"压缩包包含不安全路径：{info.filename}")
+                raise AppError(
+                    "ARCHIVE_UNSAFE_PATH", f"压缩包包含不安全路径：{info.filename}"
+                )
             dest = (root_resolved / Path(*rel_parts)).resolve()
             if not dest.is_relative_to(root_resolved):
-                raise AppError("ARCHIVE_UNSAFE_PATH", f"压缩包路径越界：{info.filename}")
+                raise AppError(
+                    "ARCHIVE_UNSAFE_PATH", f"压缩包路径越界：{info.filename}"
+                )
             dest.parent.mkdir(parents=True, exist_ok=True)
             with zf.open(info, "r") as src, dest.open("wb") as dst:
                 shutil.copyfileobj(src, dst, length=512 * 1024)
@@ -846,7 +894,9 @@ def ensure_llama_runtime(
             return exp_path.resolve().parent
         if exp_path.is_dir() and _server_exe_in_dir(exp_path) is not None:
             return exp_path.resolve()
-        raise AppError("LLAMACPP_PATH_INVALID", f"指定的 LLAMACPP_SERVER_PATH 无效：{explicit}")
+        raise AppError(
+            "LLAMACPP_PATH_INVALID", f"指定的 LLAMACPP_SERVER_PATH 无效：{explicit}"
+        )
 
     runtime_dir = paths.runtime_llama_dir
 
@@ -856,7 +906,9 @@ def ensure_llama_runtime(
                 raise JobCancelledError("任务已取消")
             _RUNTIME_LOCK.wait(timeout=0.25)
 
-        reason = _runtime_missing_reason(runtime_dir, require_ggml_dlls=require_ggml_dlls)
+        reason = _runtime_missing_reason(
+            runtime_dir, require_ggml_dlls=require_ggml_dlls
+        )
         if reason is None:
             return runtime_dir
 
@@ -867,7 +919,9 @@ def ensure_llama_runtime(
             )
         _RUNTIME_INSTALLING = True
 
-    stage_root = paths.models_dir / "runtime" / f".stage-llama-{os.getpid()}-{int(time.time())}"
+    stage_root = (
+        paths.models_dir / "runtime" / f".stage-llama-{os.getpid()}-{int(time.time())}"
+    )
     backup_dir: Path | None = None
     try:
         stage_extract = stage_root / "extracted"
@@ -916,7 +970,9 @@ def ensure_llama_runtime(
 
         exe = _server_exe_in_dir(stage_extract)
         if exe is None:
-            raise AppError("RUNTIME_INVALID", "解压后的运行库缺少 llama-server 可执行文件。")
+            raise AppError(
+                "RUNTIME_INVALID", "解压后的运行库缺少 llama-server 可执行文件。"
+            )
 
         devices = probe_llama_cuda_devices(exe)
         if not devices:
@@ -930,19 +986,27 @@ def ensure_llama_runtime(
                 "version": PINNED_CUDA13_RUNTIME.version,
                 "tag": PINNED_CUDA13_RUNTIME.tag,
                 "cudart_installed": True,
-                "installed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "installed_at": datetime.now(timezone.utc).isoformat(
+                    timespec="seconds"
+                ),
                 "devices": devices,
             },
         )
 
         runtime_dir.parent.mkdir(parents=True, exist_ok=True)
         if runtime_dir.exists():
-            backup_dir = runtime_dir.parent / f".old-llama-cpp-{int(time.time() * 1000)}"
+            backup_dir = (
+                runtime_dir.parent / f".old-llama-cpp-{int(time.time() * 1000)}"
+            )
             os.replace(runtime_dir, backup_dir)
         try:
             os.replace(stage_extract, runtime_dir)
         except BaseException:
-            if backup_dir is not None and backup_dir.exists() and not runtime_dir.exists():
+            if (
+                backup_dir is not None
+                and backup_dir.exists()
+                and not runtime_dir.exists()
+            ):
                 os.replace(backup_dir, runtime_dir)
             raise
         if backup_dir is not None and backup_dir.exists():
@@ -974,14 +1038,21 @@ def start_llama_runtime_prefetch(
 
         def _worker() -> None:
             try:
+
                 def _report(msg: str) -> None:
                     if event_bus is not None:
-                        event_bus.publish(AppEvent(kind="log", message=msg, level="info"))
+                        event_bus.publish(
+                            AppEvent(kind="log", message=msg, level="info")
+                        )
 
                 ensure_llama_runtime(paths, snapshot, on_status=_report)
                 if event_bus is not None:
                     event_bus.publish(
-                        AppEvent(kind="log", message="本地 CUDA 推理运行库已准备就绪。", level="info")
+                        AppEvent(
+                            kind="log",
+                            message="本地 CUDA 推理运行库已准备就绪。",
+                            level="info",
+                        )
                     )
             except Exception as exc:
                 logger.info("Background llama-cpp runtime prefetch deferred: %s", exc)

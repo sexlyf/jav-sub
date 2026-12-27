@@ -62,7 +62,7 @@ def _lexical_relative_parts(target: Path, root: Path) -> tuple[str, ...] | None:
     prefix = r_cmp if r_cmp.endswith(os.sep) else r_cmp + os.sep
     if not t_cmp.startswith(prefix):
         return None
-    rel = t_abs[len(prefix):]
+    rel = t_abs[len(prefix) :]
     if not rel:
         return ()
     return Path(rel).parts
@@ -320,7 +320,7 @@ def _pid_matches_slot(pid: int, created_at: float | None) -> bool:
         if created_at is not None and abs(proc.create_time() - created_at) > 5.0:
             return False
         return True
-    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+    except psutil.NoSuchProcess, psutil.AccessDenied, OSError:
         return False
 
 
@@ -381,11 +381,15 @@ class WorkspaceInstanceLock:
         try:
             lock.acquire()
         except Timeout as exc:
-            raise RuntimeError("另一个 jav-sub 窗口正在操作工作区，请先关闭后再试。") from exc
+            raise RuntimeError(
+                "另一个 jav-sub 窗口正在操作工作区，请先关闭后再试。"
+            ) from exc
         try:
             self._prune_dead_slots()
             if self.active_peer_count() > 0:
-                raise RuntimeError("检测到其他正在运行的 jav-sub 窗口，请先关闭后再执行存储清理。")
+                raise RuntimeError(
+                    "检测到其他正在运行的 jav-sub 窗口，请先关闭后再执行存储清理。"
+                )
             yield
         finally:
             try:
@@ -393,7 +397,9 @@ class WorkspaceInstanceLock:
             except OSError:
                 pass
 
-    def release(self, *, preserve_job_ids: set[str] | None = None, sweep_tmp: bool = True) -> None:
+    def release(
+        self, *, preserve_job_ids: set[str] | None = None, sweep_tmp: bool = True
+    ) -> None:
         if not self._acquired:
             return
         self._acquired = False
@@ -403,20 +409,24 @@ class WorkspaceInstanceLock:
                 self.slot_file.unlink(missing_ok=True)
                 alive = self._prune_dead_slots()
                 if alive == 0 and sweep_tmp:
-                    self._sweep_disposable_tmp(preserve_job_ids=preserve_job_ids or set())
-        except (Timeout, OSError):
+                    self._sweep_disposable_tmp(
+                        preserve_job_ids=preserve_job_ids or set()
+                    )
+        except Timeout, OSError:
             self.slot_file.unlink(missing_ok=True)
 
     def _slot_is_alive(self, path: Path) -> bool:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return False
         if not isinstance(data, dict):
             return False
         pid = int(data.get("pid") or 0)
         created_raw = data.get("process_created_at")
-        created_at = float(created_raw) if isinstance(created_raw, (int, float)) else None
+        created_at = (
+            float(created_raw) if isinstance(created_raw, (int, float)) else None
+        )
         return _pid_matches_slot(pid, created_at)
 
     def _prune_dead_slots(self) -> int:

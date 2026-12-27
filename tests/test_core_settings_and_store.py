@@ -20,7 +20,9 @@ from core.settings import (
 from core.store import JobStore, NewJobRequest
 
 
-def test_settings_precedence_and_bounds_validation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_settings_precedence_and_bounds_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     ws = WorkspacePaths(tmp_path / "app")
     ws.ensure_runtime_dirs()
     ws.config_file.write_text(
@@ -64,7 +66,9 @@ def test_corrupt_config_json_is_never_clobbered_on_save(tmp_path: Path) -> None:
     assert ws.config_file.read_text(encoding="utf-8") == "{not-valid-json"
 
 
-def test_settings_save_prunes_obsolete_keys_and_validates_style_bounds(tmp_path: Path) -> None:
+def test_settings_save_prunes_obsolete_keys_and_validates_style_bounds(
+    tmp_path: Path,
+) -> None:
     ws = WorkspacePaths(tmp_path / "prune_app")
     ws.ensure_runtime_dirs()
     ws.config_file.write_text(
@@ -87,7 +91,10 @@ def test_settings_save_prunes_obsolete_keys_and_validates_style_bounds(tmp_path:
     assert snap.term_female == "小穴"
     assert len(snap.translation_style) == 400
     assert len(snap.term_male) == 16
-    assert {i.key for i in snap.issues} == {"TRANSLATION_STYLE", "TRANSLATION_TERM_MALE"}
+    assert {i.key for i in snap.issues} == {
+        "TRANSLATION_STYLE",
+        "TRANSLATION_TERM_MALE",
+    }
 
     # Startup reload immediately prunes obsolete keys from config/config.json while keeping valid keys.
     pruned_on_reload = json.loads(ws.config_file.read_text(encoding="utf-8"))
@@ -199,7 +206,13 @@ def test_sqlite_job_store_lifecycle_conflicts_and_tombstones(tmp_path: Path) -> 
         assert mid["status"] == "cancelling"
         assert mid["done_units"] == 2
 
-        done_rec = store.finish_run(jid, run_id, status="cancelled", error_code="CANCELLED", error_message="任务已取消")
+        done_rec = store.finish_run(
+            jid,
+            run_id,
+            status="cancelled",
+            error_code="CANCELLED",
+            error_message="任务已取消",
+        )
         assert done_rec is not None and done_rec["status"] == "cancelled"
 
         deleted, del_rev = store.delete_job(jid)
@@ -232,12 +245,14 @@ def test_store_prepare_retry_and_skip_recovery_when_peer_active(tmp_path: Path) 
                     target_lang="English",
                     backend="openai",
                     max_workers=2,
+                    recognition_mode="en",
                 )
             ]
         )
         jid = ids[0]
         run1 = store.start_run(jid)
         assert run1 is not None
+        assert run1["recognition_mode"] == "en"
 
         # Another instance opening the DB with recover_interrupted=False leaves the running job untouched.
         peer = JobStore(db_path, recover_interrupted=False)
@@ -256,12 +271,15 @@ def test_store_prepare_retry_and_skip_recovery_when_peer_active(tmp_path: Path) 
             error_code="EXPORT_FAILED",
             error_message="disk full",
         )
-        retried_export = store.prepare_retry(jid, backend="llamacpp", target_lang="简体中文", max_workers=6)
+        retried_export = store.prepare_retry(
+            jid, backend="llamacpp", target_lang="简体中文", max_workers=6
+        )
         assert retried_export is not None
         assert retried_export["backend"] == "openai"
         assert retried_export["target_lang"] == "English"
         assert retried_export["max_workers"] == 2
         assert retried_export["generation_dir"] == str(tmp_path / "gen_en")
+        assert retried_export["recognition_mode"] == "en"
 
         # Regular failed retry adopts updated settings and drops any stale generation directory.
         run2 = store.start_run(jid)
@@ -274,12 +292,15 @@ def test_store_prepare_retry_and_skip_recovery_when_peer_active(tmp_path: Path) 
             error_code="ERROR",
             error_message="boom",
         )
-        retried_full = store.prepare_retry(jid, backend="llamacpp", target_lang="简体中文", max_workers=6)
+        retried_full = store.prepare_retry(
+            jid, backend="llamacpp", target_lang="简体中文", max_workers=6
+        )
         assert retried_full is not None
         assert retried_full["backend"] == "llamacpp"
         assert retried_full["target_lang"] == "简体中文"
         assert retried_full["max_workers"] == 6
         assert retried_full["generation_dir"] == ""
+        assert retried_full["recognition_mode"] == "en"
     finally:
         store.close()
 
@@ -302,12 +323,24 @@ def test_store_rolls_back_and_recovers_after_commit_failure(tmp_path: Path) -> N
     video.write_bytes(b"v")
     store = JobStore(db_path)
     orig_conn = store._conn
-    faulty = sqlite3.connect(str(db_path), timeout=30.0, check_same_thread=False, isolation_level=None, factory=_FailOnceCommitConn)
+    faulty = sqlite3.connect(
+        str(db_path),
+        timeout=30.0,
+        check_same_thread=False,
+        isolation_level=None,
+        factory=_FailOnceCommitConn,
+    )
     faulty.row_factory = sqlite3.Row
     store._conn = faulty
     orig_conn.close()
     try:
-        req = NewJobRequest(video_path=video, output_dir=str(tmp_path), mode="zh", target_lang="简体中文", backend="openai")
+        req = NewJobRequest(
+            video_path=video,
+            output_dir=str(tmp_path),
+            mode="zh",
+            target_lang="简体中文",
+            backend="openai",
+        )
         faulty.fail_next_commit = True
         with pytest.raises(sqlite3.OperationalError, match="injected commit failure"):
             store.submit_batch([req])
@@ -354,15 +387,26 @@ def test_store_queue_order_migration_move_next_and_atomic_claim(tmp_path: Path) 
     try:
         # Paused rows survive restart recovery untouched and keep ascending queue_order backfill.
         listed, _, _ = store1.list_jobs()
-        assert [(j["id"], j["status"], j["queue_order"]) for j in listed] == [
-            ("old1", "paused", 1),
-            ("old2", "paused", 2),
+        assert [
+            (j["id"], j["status"], j["queue_order"], j["recognition_mode"])
+            for j in listed
+        ] == [
+            ("old1", "paused", 1, "ja"),
+            ("old2", "paused", 2, "ja"),
         ]
         # Submit a third job while paused (paused=None auto-follows paused state), then promote it to front.
         v3 = tmp_path / "sample-c.mp4"
         v3.write_bytes(b"v")
         ids3, _, _ = store1.submit_batch(
-            [NewJobRequest(video_path=v3, output_dir=str(tmp_path), mode="zh", target_lang="简体中文", backend="llamacpp")],
+            [
+                NewJobRequest(
+                    video_path=v3,
+                    output_dir=str(tmp_path),
+                    mode="zh",
+                    target_lang="简体中文",
+                    backend="llamacpp",
+                )
+            ],
             paused=None,
         )
         j3 = ids3[0]
@@ -378,8 +422,12 @@ def test_store_queue_order_migration_move_next_and_atomic_claim(tmp_path: Path) 
 
         # Two separate JobStore instances claiming concurrently must never receive the same queued job.
         with ThreadPoolExecutor(max_workers=2) as pool:
-            f1 = pool.submit(lambda: [j["id"] for j in iter(store1.claim_next_queued_job, None)])
-            f2 = pool.submit(lambda: [j["id"] for j in iter(store2.claim_next_queued_job, None)])
+            f1 = pool.submit(
+                lambda: [j["id"] for j in iter(store1.claim_next_queued_job, None)]
+            )
+            f2 = pool.submit(
+                lambda: [j["id"] for j in iter(store2.claim_next_queued_job, None)]
+            )
             claimed = f1.result() + f2.result()
         assert sorted(claimed) == sorted([j3, "old1", "old2"])
         assert len(claimed) == len(set(claimed)) == 3
@@ -388,7 +436,9 @@ def test_store_queue_order_migration_move_next_and_atomic_claim(tmp_path: Path) 
         store1.close()
 
 
-def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: Path) -> None:
+def test_store_pause_guards_conflict_update_audio_and_cancel_priority(
+    tmp_path: Path,
+) -> None:
     from core.errors import OutputConflictError
 
     db_path = tmp_path / "pause_guards.db"
@@ -399,21 +449,43 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
     try:
         ids, _, _ = store.submit_batch(
             [
-                NewJobRequest(video_path=v1, output_dir=str(tmp_path), mode="zh", target_lang="简体中文", backend="llamacpp"),
-                NewJobRequest(video_path=v2, output_dir=str(tmp_path), mode="zh", target_lang="简体中文", backend="llamacpp"),
+                NewJobRequest(
+                    video_path=v1,
+                    output_dir=str(tmp_path),
+                    mode="zh",
+                    target_lang="简体中文",
+                    backend="llamacpp",
+                ),
+                NewJobRequest(
+                    video_path=v2,
+                    output_dir=str(tmp_path),
+                    mode="zh",
+                    target_lang="简体中文",
+                    backend="llamacpp",
+                ),
             ]
         )
         j1, j2 = ids
         run1 = store.claim_next_queued_job()
         assert run1 is not None and run1["id"] == j1
-        store.update_progress(j1, run1["run_id"], stage="asr_transcribing", stage_label="语音识别 2/4", percent=42.0)
+        store.update_progress(
+            j1,
+            run1["run_id"],
+            stage="asr_transcribing",
+            stage_label="语音识别 2/4",
+            percent=42.0,
+        )
 
         running_ids, paused_q, _ = store.pause_all()
         assert running_ids == [j1] and paused_q == 1
         # Promote j2 before finishing paused j1; paused j1 still settles at the front so resume continues it first.
         store.move_job_next(j2)
         paused_rec = store.finish_run(j1, run1["run_id"], status="paused")
-        assert paused_rec is not None and paused_rec["status"] == "paused" and paused_rec["progress"] == 42.0
+        assert (
+            paused_rec is not None
+            and paused_rec["status"] == "paused"
+            and paused_rec["progress"] == 42.0
+        )
         listed, _, _ = store.list_jobs()
         assert [j["id"] for j in listed] == [j1, j2]
 
@@ -421,7 +493,15 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
         assert {j1, j2}.issubset(store.failed_job_ids())
         with pytest.raises(OutputConflictError):
             store.submit_batch(
-                [NewJobRequest(video_path=v1, output_dir=str(tmp_path), mode="zh", target_lang="English", backend="llamacpp")],
+                [
+                    NewJobRequest(
+                        video_path=v1,
+                        output_dir=str(tmp_path),
+                        mode="zh",
+                        target_lang="English",
+                        backend="llamacpp",
+                    )
+                ],
                 paused=None,
             )
 
@@ -429,7 +509,9 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
         store.resume_all()
         run1b = store.claim_next_queued_job()
         assert run1b is not None and run1b["id"] == j1
-        assert run1b["progress"] == 42.0  # Resuming retains previously recorded progress instead of resetting to 1%.
+        assert (
+            run1b["progress"] == 42.0
+        )  # Resuming retains previously recorded progress instead of resetting to 1%.
         action, _ = store.request_cancel(j1)
         assert action == "cancelling"
         final = store.finish_run(j1, run1b["run_id"], status="paused")
@@ -445,7 +527,13 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
 
         # submit_and_start inserts atomically as running so Web's claim_next_queued_job cannot steal CLI jobs.
         cli_job = store.submit_and_start(
-            NewJobRequest(video_path=v1, output_dir=str(tmp_path), mode="ja_only", target_lang="简体中文", backend="llamacpp")
+            NewJobRequest(
+                video_path=v1,
+                output_dir=str(tmp_path),
+                mode="ja_only",
+                target_lang="简体中文",
+                backend="llamacpp",
+            )
         )
         assert cli_job["status"] == "running"
         assert store.claim_next_queued_job() is None
@@ -453,8 +541,9 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
         store.close()
 
 
-
-def test_hugging_face_endpoint_defaults_to_mirror_and_blank_falls_back(tmp_path: Path) -> None:
+def test_hugging_face_endpoint_defaults_to_mirror_and_blank_falls_back(
+    tmp_path: Path,
+) -> None:
     ws = WorkspacePaths(tmp_path / "hf_endpoint_app")
     ws.ensure_runtime_dirs()
 
@@ -462,13 +551,25 @@ def test_hugging_face_endpoint_defaults_to_mirror_and_blank_falls_back(tmp_path:
     assert snapshot.hf_endpoint == "https://hf-mirror.com"
     assert normalize_hf_endpoint("") == "https://huggingface.co"
     assert normalize_hf_endpoint("   ") == "https://huggingface.co"
-    assert normalize_hf_endpoint("https://custom-mirror.example/") == "https://custom-mirror.example"
+    assert (
+        normalize_hf_endpoint("https://custom-mirror.example/")
+        == "https://custom-mirror.example"
+    )
 
-def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_path: Path) -> None:
+
+def test_language_modes_keep_independent_full_configs_and_model_defaults(
+    tmp_path: Path,
+) -> None:
     ws = WorkspacePaths(tmp_path / "mode_app")
     ws.ensure_runtime_dirs()
     ws.config_file.write_text(
-        json.dumps({"TRANSLATION_STYLE": "日语模式风格", "LLM_MODEL_NAME": "shared-model"}),
+        json.dumps(
+            {
+                "TRANSLATION_STYLE": "日语模式风格",
+                "LLM_MODEL_NAME": "shared-model",
+                "SUBTITLE_FILTER_VOCALISATIONS": "1",
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -478,30 +579,57 @@ def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_pat
     assert mgr.active_mode == "en"
     assert mgr.current().raw("ASR_MODEL_REPO") == "mrom1/MOSS-Transcribe-Diarize-GGUF"
     assert mgr.current().raw("ASR_MODEL_FILE") == "MOSS-Transcribe-Diarize-F16.gguf"
-    assert mgr.current().raw("ASR_MMPROJ_FILE") == "mmproj-MOSS-Transcribe-Diarize-F16.gguf"
+    assert (
+        mgr.current().raw("ASR_MMPROJ_FILE")
+        == "mmproj-MOSS-Transcribe-Diarize-F16.gguf"
+    )
     assert mgr.current().translation_style == "日语模式风格"
-    mgr.save({"TRANSLATION_STYLE": "英文模式风格"})
+    mgr.save(
+        {"TRANSLATION_STYLE": "英文模式风格", "SUBTITLE_FILTER_VOCALISATIONS": "0"}
+    )
 
     mgr.switch_mode("anime")
     assert mgr.active_mode == "anime"
-    assert mgr.current().raw("ASR_MODEL_REPO") == "jaykwok/MOSS-Transcribe-Diarize-JA-Anime-GGUF"
-    assert mgr.current().raw("ASR_MODEL_FILE") == "MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf"
-    assert mgr.current().raw("ASR_MMPROJ_FILE") == "mmproj-MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf"
+    assert (
+        mgr.current().raw("ASR_MODEL_REPO")
+        == "jaykwok/MOSS-Transcribe-Diarize-JA-Anime-GGUF"
+    )
+    assert (
+        mgr.current().raw("ASR_MODEL_FILE")
+        == "MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf"
+    )
+    assert (
+        mgr.current().raw("ASR_MMPROJ_FILE")
+        == "mmproj-MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf"
+    )
     assert mgr.current().translation_style == "日语模式风格"
 
     mgr.switch_mode("en")
     assert mgr.current().translation_style == "英文模式风格"
     assert mgr.current().raw("LLM_MODEL_NAME") == "shared-model"
+    assert mgr.current().filter_vocalisations is False
+    assert mgr.snapshot_for_mode("ja").filter_vocalisations is True
+    assert mgr.snapshot_for_mode("anime").filter_vocalisations is True
+    assert mgr.current_with_mode()[0] == "en"
 
     reloaded = SettingsManager(ws)
     assert reloaded.active_mode == "en"
     assert reloaded.current().translation_style == "英文模式风格"
 
-def test_subtitle_output_extensions_follow_mode_and_source_language(tmp_path: Path) -> None:
+
+def test_subtitle_output_extensions_follow_mode_and_source_language(
+    tmp_path: Path,
+) -> None:
     from core.store import compute_output_srt_path
 
     video = tmp_path / "sample.mp4"
     assert compute_output_srt_path(video, mode="zh").name == "sample.ass"
     assert compute_output_srt_path(video, mode="bilingual").name == "sample.ass"
-    assert compute_output_srt_path(video, mode="ja_only", source_language="ja").name == "sample.ja.srt"
-    assert compute_output_srt_path(video, mode="ja_only", source_language="en").name == "sample.en.srt"
+    assert (
+        compute_output_srt_path(video, mode="ja_only", source_language="ja").name
+        == "sample.ja.srt"
+    )
+    assert (
+        compute_output_srt_path(video, mode="ja_only", source_language="en").name
+        == "sample.en.srt"
+    )

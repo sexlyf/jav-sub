@@ -16,7 +16,9 @@ _SRT_TS_RE = re.compile(
     r"(\d{1,3}):(\d{1,2}):(\d{1,2})[,.](\d{1,3})(?:\s+.*)?$"
 )
 _SUSPECT_TS_HINT_RE = re.compile(r"\d{1,3}:\d{2}:\d{2}|->")
-_INLINE_TAG_RE = re.compile(r"\{\\[^}]*\}|</?(?:i|b|u|s|font|c|ruby|rt|rp)\b[^>]*>", re.IGNORECASE)
+_INLINE_TAG_RE = re.compile(
+    r"\{\\[^}]*\}|</?(?:i|b|u|s|font|c|ruby|rt|rp)\b[^>]*>", re.IGNORECASE
+)
 
 
 def parse_srt_timestamp(hours: str, mins: str, secs: str, millis: str) -> float:
@@ -26,8 +28,12 @@ def parse_srt_timestamp(hours: str, mins: str, secs: str, millis: str) -> float:
 
 def parse_srt_text(content: str) -> list[dict[str, Any]]:
     """Parse standard SRT text into translator-ready cue dicts (`id`, `start`, `end`, `speaker`, `text`, continuation flags)."""
-    cleaned = str(content or "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
-    raw_blocks = re.split(r"\n[ \t]*\n(?:[ \t]*\n)*", cleaned.strip()) if cleaned.strip() else []
+    cleaned = (
+        str(content or "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    )
+    raw_blocks = (
+        re.split(r"\n[ \t]*\n(?:[ \t]*\n)*", cleaned.strip()) if cleaned.strip() else []
+    )
     parsed: list[dict[str, Any]] = []
 
     for block_idx, block in enumerate(raw_blocks, start=1):
@@ -43,7 +49,8 @@ def parse_srt_text(content: str) -> list[dict[str, Any]]:
         if ts_match is None or ts_idx < 0:
             non_empty = [ln.strip() for ln in lines if ln.strip()]
             if non_empty and (
-                non_empty[0].isdigit() or any(_SUSPECT_TS_HINT_RE.search(ln) for ln in non_empty[:3])
+                non_empty[0].isdigit()
+                or any(_SUSPECT_TS_HINT_RE.search(ln) for ln in non_empty[:3])
             ):
                 raise AppError(
                     "INVALID_SRT",
@@ -112,7 +119,11 @@ def load_srt_file(path: Path) -> list[dict[str, Any]]:
     elif b"\x00" in raw_bytes and len(raw_bytes) % 2 == 0:
         even_zeros = raw_bytes[0::2].count(0)
         odd_zeros = raw_bytes[1::2].count(0)
-        utf16_order = ["utf-16-be", "utf-16-le"] if even_zeros > odd_zeros else ["utf-16-le", "utf-16-be"]
+        utf16_order = (
+            ["utf-16-be", "utf-16-le"]
+            if even_zeros > odd_zeros
+            else ["utf-16-le", "utf-16-be"]
+        )
         encodings = [*utf16_order, "utf-8", "cp932"]
     else:
         encodings = ["utf-8", "cp932"]
@@ -160,8 +171,14 @@ def build_srt_and_bilingual_records(
             if translations is not None and idx < len(translations)
             else ""
         )
-        ja_styled = format_en_cue(ja_raw) if source_language == "en" else format_ja_cue(ja_raw)
-        tr_styled = format_target_cue(tr_raw, target_lang=target_lang) if mode != "ja_only" else ""
+        ja_styled = (
+            format_en_cue(ja_raw) if source_language == "en" else format_ja_cue(ja_raw)
+        )
+        tr_styled = (
+            format_target_cue(tr_raw, target_lang=target_lang)
+            if mode != "ja_only"
+            else ""
+        )
 
         if mode == "ja_only":
             display_text = ja_styled
@@ -189,7 +206,9 @@ def build_srt_and_bilingual_records(
 
         srt_idx += 1
         ts_start = format_srt_timestamp(float(cue["start"]))
-        ts_end = format_srt_timestamp(max(float(cue["start"]) + 0.05, float(cue["end"])))
+        ts_end = format_srt_timestamp(
+            max(float(cue["start"]) + 0.05, float(cue["end"]))
+        )
         blocks.append(f"{srt_idx}\n{ts_start} --> {ts_end}\n{display_text}")
 
     srt_content = ("\n\n".join(blocks) + "\n") if blocks else ""

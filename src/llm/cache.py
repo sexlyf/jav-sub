@@ -81,7 +81,7 @@ class FilmTranslationCache:
             return {}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return {}
         if not isinstance(data, dict) or data.get("schema") != LLM_CACHE_SCHEMA:
             return {}
@@ -99,7 +99,11 @@ class FilmTranslationCache:
             return dict(self._entries)
 
     def update_many(self, updates: dict[int, str]) -> None:
-        clean = {int(k): str(v) for k, v in updates.items() if isinstance(v, str) and v.strip()}
+        clean = {
+            int(k): str(v)
+            for k, v in updates.items()
+            if isinstance(v, str) and v.strip()
+        }
         if not clean:
             return
         with self._lock:

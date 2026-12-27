@@ -8,8 +8,12 @@ import re
 ASCII_ALNUM_WEIGHT = 0.55
 ASCII_OTHER_WEIGHT = 0.35
 
-_MARKUP_TAG_RE = re.compile(r"</?\s*(?:i|b|u|em|strong|font)(?:\s[^>]*)?>|\{\\[^}]*\}", re.IGNORECASE)
-_FULLWIDTH_DIGIT_TABLE = {ord(full): ord("0") + idx for idx, full in enumerate("０１２３４５６７８９")}
+_MARKUP_TAG_RE = re.compile(
+    r"</?\s*(?:i|b|u|em|strong|font)(?:\s[^>]*)?>|\{\\[^}]*\}", re.IGNORECASE
+)
+_FULLWIDTH_DIGIT_TABLE = {
+    ord(full): ord("0") + idx for idx, full in enumerate("０１２３４５６７８９")
+}
 _ELLIPSIS_SOURCE_RE = re.compile(r"(?:[…⋯‥]|\.{3,}|。{2,}|・{3,}|·{3,})+")
 _TERMINAL_COMBO_RE = re.compile(r"[？！]{2,}")
 _COMMA_PERIOD_RE = re.compile(r"[，。]|(?<!\d),|,(?!\d)")
@@ -40,7 +44,10 @@ def convert_chinese_variant(text: str, target_lang: str) -> str:
     if not text or not is_chinese_target(target_lang):
         return text
     norm = (target_lang or "").strip().lower()
-    if any(tok in norm for tok in ("繁體", "繁体", "traditional", "zh-tw", "zh-hk", "zh-hant")):
+    if any(
+        tok in norm
+        for tok in ("繁體", "繁体", "traditional", "zh-tw", "zh-hk", "zh-hant")
+    ):
         return _opencc_converter("s2twp").convert(text)
     return _opencc_converter("t2s").convert(text)
 
@@ -59,7 +66,9 @@ def normalize_zh_subtitle_text(text: str) -> str:
     normalized = _TERMINAL_COMBO_RE.sub(lambda m: m.group(0)[0], normalized)
     normalized = _COMMA_PERIOD_RE.sub(" ", normalized)
     normalized = _HALFWIDTH_QUOTE_RE.sub("“\\1”", normalized)
-    lines = [_normalize_zh_line(line) for line in normalized.replace("\\n", "\n").split("\n")]
+    lines = [
+        _normalize_zh_line(line) for line in normalized.replace("\\n", "\n").split("\n")
+    ]
     return "\n".join(line for line in lines if line)
 
 
@@ -68,7 +77,12 @@ def _zh_break_cost(text: str, position: int) -> float:
     next_ch = text[position]
     if next_ch in _BREAK_BEFORE_BAD or prev_ch in _BREAK_AFTER_BAD:
         return 4.0
-    if prev_ch.isascii() and prev_ch.isalnum() and next_ch.isascii() and next_ch.isalnum():
+    if (
+        prev_ch.isascii()
+        and prev_ch.isalnum()
+        and next_ch.isascii()
+        and next_ch.isalnum()
+    ):
         return 6.0
     if prev_ch in _BREAK_AFTER_BANNED:
         return 4.0
@@ -83,12 +97,16 @@ def wrap_zh_subtitle_text(
     line_max_units: float = 16.0,
     ascii_alnum_weight: float = ASCII_ALNUM_WEIGHT,
 ) -> str:
-    flat = _SPACE_RUN_RE.sub(" ", str(text or "").replace("\\n", "\n").replace("\n", " ")).strip()
+    flat = _SPACE_RUN_RE.sub(
+        " ", str(text or "").replace("\\n", "\n").replace("\n", " ")
+    ).strip()
     if not flat or line_max_units <= 0:
         return flat
 
     widths = [
-        ascii_alnum_weight if (ch.isascii() and ch.isalnum()) else (ASCII_OTHER_WEIGHT if ch.isascii() else 1.0)
+        ascii_alnum_weight
+        if (ch.isascii() and ch.isalnum())
+        else (ASCII_OTHER_WEIGHT if ch.isascii() else 1.0)
         for ch in flat
     ]
     total_units = sum(widths)
@@ -102,7 +120,9 @@ def wrap_zh_subtitle_text(
         left_w = widths[pos - 1]
         prefix_units += left_w
         top_u = prefix_units - (left_w if flat[pos - 1].isspace() else 0.0)
-        bot_u = (total_units - prefix_units) - (widths[pos] if flat[pos].isspace() else 0.0)
+        bot_u = (total_units - prefix_units) - (
+            widths[pos] if flat[pos].isspace() else 0.0
+        )
         cost = _zh_break_cost(flat, pos)
         if top_u > bot_u:
             cost += (top_u - bot_u) * 0.6
@@ -125,7 +145,9 @@ def wrap_zh_subtitle_text(
     return f"{top}\n{bottom}"
 
 
-def format_target_cue(text: str, *, target_lang: str = "简体中文", line_max_units: float = 16.0) -> str:
+def format_target_cue(
+    text: str, *, target_lang: str = "简体中文", line_max_units: float = 16.0
+) -> str:
     """Normalize one target-language cue without inserting visual line wraps."""
     raw = str(text or "").replace("\\n", "\n").strip()
     if not raw:

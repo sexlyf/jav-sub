@@ -101,9 +101,7 @@ PUNCT_STRIP_RE: re.Pattern[str] = re.compile(
 
 # Delimiters used to split a single cue into sub-tokens (covers commas,
 # ellipses, exclamation marks, spaces, and dual-speaker newline dashes).
-TOKEN_SPLIT_RE: re.Pattern[str] = re.compile(
-    r"[\s、。，,・…!！♡♥♪♫♬♩☆\-—―]+"
-)
+TOKEN_SPLIT_RE: re.Pattern[str] = re.compile(r"[\s、。，,・…!！♡♥♪♫♬♩☆\-—―]+")
 
 # Explicit laughter guard: preserves light laughter ("はは", "ふふ", "あはは",
 # "えへへ", "うふふ") even if adjacent to moans.
@@ -235,7 +233,9 @@ def _mark_same_speaker_subruns(
         prev_spk = str(cues[sub[-1]].get("speaker") or "").strip()
         curr_spk = str(cues[idx].get("speaker") or "").strip()
         # Unknown labels ("" / "UNK") cannot prove same-speaker continuity.
-        known_same = bool(curr_spk) and curr_spk.lower() != "unk" and curr_spk == prev_spk
+        known_same = (
+            bool(curr_spk) and curr_spk.lower() != "unk" and curr_spk == prev_spk
+        )
         if known_same:
             sub.append(idx)
         else:
@@ -331,10 +331,20 @@ def filter_vocalisation_cues(cues: list[dict[str, Any]]) -> list[dict[str, Any]]
             or (len(run) == 2 and total_tokens >= MIN_PAIR_CUE_REPEAT_TOKENS)
         ):
             dropped_by_run.update(run)
-        elif all(lb == "un" for lb in run_labels) and len(run) >= MIN_PURE_BACKCHANNEL_RUN_CUES:
-            _mark_same_speaker_subruns(cues, run, MIN_PURE_BACKCHANNEL_RUN_CUES, dropped_by_run)
-        elif all(lb == "e" for lb in run_labels) and len(run) >= MIN_PURE_BACKCHANNEL_RUN_CUES:
-            _mark_same_speaker_subruns(cues, run, MIN_PURE_BACKCHANNEL_RUN_CUES, dropped_by_run)
+        elif (
+            all(lb == "un" for lb in run_labels)
+            and len(run) >= MIN_PURE_BACKCHANNEL_RUN_CUES
+        ):
+            _mark_same_speaker_subruns(
+                cues, run, MIN_PURE_BACKCHANNEL_RUN_CUES, dropped_by_run
+            )
+        elif (
+            all(lb == "e" for lb in run_labels)
+            and len(run) >= MIN_PURE_BACKCHANNEL_RUN_CUES
+        ):
+            _mark_same_speaker_subruns(
+                cues, run, MIN_PURE_BACKCHANNEL_RUN_CUES, dropped_by_run
+            )
 
     # Pass 2 (O(n) two-pointer window over `order`): drop remaining isolated
     # `moan_core` cues inside a local ±DENSE_WINDOW_HALF_S high-density moan region.
@@ -366,7 +376,8 @@ def filter_vocalisation_cues(cues: list[dict[str, Any]]) -> list[dict[str, Any]]
         win_total = hi - lo
         if win_run_dropped >= DENSE_WINDOW_MIN_DROPPED_CUES or (
             win_explicit >= DENSE_WINDOW_MIN_EXPLICIT_MOANS
-            and (win_explicit / float(max(win_total, 1))) >= DENSE_WINDOW_MIN_EXPLICIT_RATIO
+            and (win_explicit / float(max(win_total, 1)))
+            >= DENSE_WINDOW_MIN_EXPLICIT_RATIO
         ):
             dropped.add(i)
 

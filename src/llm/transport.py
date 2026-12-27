@@ -30,7 +30,9 @@ _POLICY_REFUSAL_TOKENS = (
     "safety_system",
     "violates our usage",
 )
-_MAX_TOKENS_REJECT_RE = re.compile(r"(?:at most\s+|maximum[^\d]{0,24}|<=\s*|\[\s*\d+\s*,\s*)(\d{3,7})", re.I)
+_MAX_TOKENS_REJECT_RE = re.compile(
+    r"(?:at most\s+|maximum[^\d]{0,24}|<=\s*|\[\s*\d+\s*,\s*)(\d{3,7})", re.I
+)
 
 
 class ResponseTruncatedError(RuntimeError):
@@ -81,8 +83,12 @@ class MaxTokensCeilingStore:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                return {str(k): int(v) for k, v in data.items() if isinstance(v, int) and v >= 256}
-        except (OSError, ValueError):
+                return {
+                    str(k): int(v)
+                    for k, v in data.items()
+                    if isinstance(v, int) and v >= 256
+                }
+        except OSError, ValueError:
             pass
         return {}
 
@@ -205,16 +211,24 @@ def call_openai_chat(
 ) -> str:
     api_key = snapshot.raw("API_KEY").strip() or os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
-        raise AppError("API_KEY_MISSING", "尚未填写 API Key，请在「翻译设置」中保存有效的 API Key。")
+        raise AppError(
+            "API_KEY_MISSING",
+            "尚未填写 API Key，请在「翻译设置」中保存有效的 API Key。",
+        )
 
     base_url = normalize_base_url(snapshot.raw("OPENAI_COMPATIBILITY_BASE_URL"))
     endpoint = _resolve_openai_endpoint(base_url, "chat/completions")
     model = snapshot.raw("LLM_MODEL_NAME").strip()
     if not model:
-        raise AppError("MODEL_NAME_MISSING", "尚未选择 API 翻译模型，请在「翻译设置」中获取并保存模型。")
+        raise AppError(
+            "MODEL_NAME_MISSING",
+            "尚未选择 API 翻译模型，请在「翻译设置」中获取并保存模型。",
+        )
 
     max_cfg_cap = int(snapshot.get("TRANSLATION_MAX_TOKENS", 65536))
-    eff_budget = ceiling_store.clamp(base_url, model, min(max_cfg_cap, int(token_budget)))
+    eff_budget = ceiling_store.clamp(
+        base_url, model, min(max_cfg_cap, int(token_budget))
+    )
 
     response_format: dict[str, Any] = (
         {"type": "json_object"}
@@ -231,10 +245,7 @@ def call_openai_chat(
 
     body: dict[str, Any] = {
         "model": model,
-        "messages": [
-            {"role": m["role"], "content": m["content"]}
-            for m in messages
-        ],
+        "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
         "response_format": response_format,
         "temperature": float(snapshot.get("LLM_TEMPERATURE", 0.6)),
         "max_tokens": eff_budget,
@@ -280,11 +291,16 @@ def call_openai_chat(
     last_exc: Exception | None = None
     for attempt in range(3):
         try:
-            return run_async_cancellable(lambda b=eff_budget: _send_once(b), cancel_event)
-        except (JobCancelledError, AppError, ResponseTruncatedError):
+            return run_async_cancellable(
+                lambda b=eff_budget: _send_once(b), cancel_event
+            )
+        except JobCancelledError, AppError, ResponseTruncatedError:
             raise
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
+            if (
+                exc.response.status_code not in (408, 429, 500, 502, 503, 504)
+                or attempt == 2
+            ):
                 raise
             last_exc = exc
         except (httpx.TransportError, json.JSONDecodeError) as exc:
@@ -356,7 +372,9 @@ def fetch_available_models(
     api_key = api_key_override.strip() or snapshot.raw("API_KEY").strip()
     if not api_key:
         raise AppError("API_KEY_MISSING", "请先填写 API Key")
-    raw_base = base_url_override.strip() or snapshot.raw("OPENAI_COMPATIBILITY_BASE_URL")
+    raw_base = base_url_override.strip() or snapshot.raw(
+        "OPENAI_COMPATIBILITY_BASE_URL"
+    )
     base_url = normalize_base_url(raw_base)
     models_base = (
         base_url[: -len("/chat/completions")]

@@ -175,7 +175,9 @@ def _shared_lib_names() -> tuple[str, str, str]:
     return ("libggml-base.so", "libggml.so", "libllama.so")
 
 
-def _decode_raw_tensor_f32(raw: bytes, ggml_type: int, shape: tuple[int, int]) -> np.ndarray:
+def _decode_raw_tensor_f32(
+    raw: bytes, ggml_type: int, shape: tuple[int, int]
+) -> np.ndarray:
     expected_elems = shape[0] * shape[1]
     if ggml_type == GGML_TYPE_F32:
         arr = np.frombuffer(raw, dtype=np.float32)
@@ -331,7 +333,14 @@ class _GgmlLlamaLibs:
         b.ggml_build_forward_expand.argtypes = [c_vp, c_vp]
         b.ggml_build_forward_expand.restype = None
 
-        b.ggml_conv_1d.argtypes = [c_vp, c_vp, c_vp, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        b.ggml_conv_1d.argtypes = [
+            c_vp,
+            c_vp,
+            c_vp,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+        ]
         b.ggml_conv_1d.restype = c_vp
         b.ggml_add.argtypes = [c_vp, c_vp, c_vp]
         b.ggml_add.restype = c_vp
@@ -481,7 +490,10 @@ class MossAudioEncoderGgml:
             dev = self.g.ggml_backend_dev_get(i)
             name = (self.b.ggml_backend_dev_name(dev) or b"").decode("utf-8", "replace")
             dtype = self.b.ggml_backend_dev_type(dev)
-            if name.upper().startswith("CUDA") and dtype == GGML_BACKEND_DEVICE_TYPE_GPU:
+            if (
+                name.upper().startswith("CUDA")
+                and dtype == GGML_BACKEND_DEVICE_TYPE_GPU
+            ):
                 cuda_devs.append((name, dev))
         if not cuda_devs or gpu_device_index < 0 or gpu_device_index >= len(cuda_devs):
             raise RuntimeError(
@@ -575,12 +587,13 @@ class MossAudioEncoderGgml:
         b = self.b
         mel = np.ascontiguousarray(mel_80x3000, dtype=np.float32)
         if mel.shape != (self.n_mel, 3000):
-            raise ValueError(f"Expected mel shape ({self.n_mel}, 3000), got {mel.shape}")
+            raise ValueError(
+                f"Expected mel shape ({self.n_mel}, 3000), got {mel.shape}"
+            )
 
         max_nodes = 4096
-        buf_size = (
-            b.ggml_tensor_overhead() * max_nodes
-            + b.ggml_graph_overhead_custom(max_nodes, False)
+        buf_size = b.ggml_tensor_overhead() * max_nodes + b.ggml_graph_overhead_custom(
+            max_nodes, False
         )
         gctx = b.ggml_init(
             GgmlInitParams(mem_size=buf_size, mem_buffer=None, no_alloc=True)
@@ -627,19 +640,28 @@ class MossAudioEncoderGgml:
                 q = b.ggml_permute(
                     gctx,
                     b.ggml_reshape_3d(gctx, q, self.d_head, self.n_head, n_pos),
-                    0, 2, 1, 3,
+                    0,
+                    2,
+                    1,
+                    3,
                 )
                 k = b.ggml_permute(
                     gctx,
                     b.ggml_reshape_3d(gctx, k, self.d_head, self.n_head, n_pos),
-                    0, 2, 1, 3,
+                    0,
+                    2,
+                    1,
+                    3,
                 )
                 v = b.ggml_cont(
                     gctx,
                     b.ggml_permute(
                         gctx,
                         b.ggml_reshape_3d(gctx, v, self.d_head, self.n_head, n_pos),
-                        1, 2, 0, 3,
+                        1,
+                        2,
+                        0,
+                        3,
                     ),
                 )
                 kq = b.ggml_mul_mat(gctx, k, q)
@@ -679,12 +701,16 @@ class MossAudioEncoderGgml:
             b.ggml_build_forward_expand(gf, cur)
 
             if not b.ggml_gallocr_alloc_graph(self.whisper_galloc, gf):
-                raise RuntimeError("CUDA out of memory allocating Whisper encoder compute graph")
+                raise RuntimeError(
+                    "CUDA out of memory allocating Whisper encoder compute graph"
+                )
 
             b.ggml_backend_tensor_set(inp, mel.ctypes.data, 0, mel.nbytes)
             status = b.ggml_backend_graph_compute(self.backend, gf)
             if status != GGML_STATUS_SUCCESS:
-                raise RuntimeError(f"Whisper encoder CUDA graph compute failed (status={status})")
+                raise RuntimeError(
+                    f"Whisper encoder CUDA graph compute failed (status={status})"
+                )
 
             out = np.empty((n_pos, self.n_embd), dtype=np.float32)
             b.ggml_backend_tensor_get(cur, out.ctypes.data, 0, out.nbytes)
@@ -704,9 +730,8 @@ class MossAudioEncoderGgml:
             )
 
         max_nodes = 128
-        buf_size = (
-            b.ggml_tensor_overhead() * max_nodes
-            + b.ggml_graph_overhead_custom(max_nodes, False)
+        buf_size = b.ggml_tensor_overhead() * max_nodes + b.ggml_graph_overhead_custom(
+            max_nodes, False
         )
         gctx = b.ggml_init(
             GgmlInitParams(mem_size=buf_size, mem_buffer=None, no_alloc=True)
@@ -741,7 +766,9 @@ class MossAudioEncoderGgml:
             b.ggml_backend_tensor_set(inp, feat.ctypes.data, 0, feat.nbytes)
             status = b.ggml_backend_graph_compute(self.backend, gf)
             if status != GGML_STATUS_SUCCESS:
-                raise RuntimeError(f"VQAdaptor CUDA graph compute failed (status={status})")
+                raise RuntimeError(
+                    f"VQAdaptor CUDA graph compute failed (status={status})"
+                )
 
             out = np.empty((n_tokens, self.proj_dim), dtype=np.float32)
             b.ggml_backend_tensor_get(cur, out.ctypes.data, 0, out.nbytes)
@@ -846,7 +873,9 @@ class MossGgmlEngine:
                 str(Path(model_path).resolve()).encode("utf-8"), mp
             )
             if not self.model:
-                raise RuntimeError(f"CUDA out of memory or invalid GGUF loading MOSS decoder: {model_path}")
+                raise RuntimeError(
+                    f"CUDA out of memory or invalid GGUF loading MOSS decoder: {model_path}"
+                )
 
             self.vocab = self.l.llama_model_get_vocab(self.model)
             self.n_vocab = int(self.l.llama_vocab_n_tokens(self.vocab))
@@ -942,9 +971,9 @@ class MossGgmlEngine:
     def _build_exempt_mask(self) -> np.ndarray:
         mask = np.zeros(self.n_vocab, dtype=bool)
         for tid in range(self.n_vocab):
-            if self.l.llama_vocab_is_control(self.vocab, tid) or self.l.llama_vocab_is_eog(
+            if self.l.llama_vocab_is_control(
                 self.vocab, tid
-            ):
+            ) or self.l.llama_vocab_is_eog(self.vocab, tid):
                 mask[tid] = True
                 continue
             raw = self.l.llama_vocab_get_text(self.vocab, tid)
@@ -979,7 +1008,9 @@ class MossGgmlEngine:
                     pieces.append(digit_embd[int(ch) : int(ch) + 1])
             if consumed < n_audio:
                 pieces.append(audio_embeds[consumed:n_audio])
-            return np.ascontiguousarray(np.concatenate(pieces, axis=0), dtype=np.float32), []
+            return np.ascontiguousarray(
+                np.concatenate(pieces, axis=0), dtype=np.float32
+            ), []
 
         segments: list[tuple[str, Any]] = []
         consumed = 0
@@ -1098,7 +1129,9 @@ class MossGgmlEngine:
             + self.tokenize("<|im_end|>\n<|im_start|>assistant\n", parse_special=True)
         )
 
-        merged_audio, fallback_segments = self._interleave_audio_and_markers(audio_embeds)
+        merged_audio, fallback_segments = self._interleave_audio_and_markers(
+            audio_embeds
+        )
         audio_span_len = (
             int(merged_audio.shape[0])
             if merged_audio is not None
@@ -1240,20 +1273,30 @@ class MossGgmlEngine:
             p = ctypes.c_int32(pos)
             self.l.llama_batch_ext_set_pos(self.batch_ext, idx, ctypes.byref(p))
             self.l.llama_batch_ext_set_output_logits(self.batch_ext, idx, True)
-            rc = self.l.llama_process(self.ctx, LLAMA_PROCESS_TYPE_DECODE, self.batch_ext)
+            rc = self.l.llama_process(
+                self.ctx, LLAMA_PROCESS_TYPE_DECODE, self.batch_ext
+            )
             if rc != 0:
                 raise RuntimeError(f"llama_process(step) failed at pos={pos} (rc={rc})")
             pos += 1
             logits_ptr = self.l.llama_get_logits_ith(self.ctx, -1)
             if not logits_ptr:
-                raise RuntimeError(f"llama_get_logits_ith(-1) returned NULL at pos={pos}")
+                raise RuntimeError(
+                    f"llama_get_logits_ith(-1) returned NULL at pos={pos}"
+                )
             logits = np.ctypeslib.as_array(logits_ptr, shape=(self.n_vocab,)).copy()
 
         decode_s = time.perf_counter() - t_dec
         text = self.detokenize(generated, skip_special=True).strip()
-        if not loop_detected and (detect_token_cycle(generated[-384:]) or detect_moss_repetition_loop(text)):
+        if not loop_detected and (
+            detect_token_cycle(generated[-384:]) or detect_moss_repetition_loop(text)
+        ):
             loop_detected = True
-        truncated = (not hit_eog) and (not loop_detected) and (len(generated) >= int(max_new_tokens))
+        truncated = (
+            (not hit_eog)
+            and (not loop_detected)
+            and (len(generated) >= int(max_new_tokens))
+        )
         return MossDecodeOutput(
             text=text,
             token_ids=generated,

@@ -23,22 +23,49 @@ YCbCr Matrix: None
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: CN,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
-Style: JP,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
-Style: EN,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+Style: JP,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,8,10,10,10,1
+Style: EN,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,8,10,10,10,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
 _REQUIRED_SECTIONS = ("[Script Info]", "[V4+ Styles]", "[Events]")
 _STYLE_FIELDS = (
-    "Name", "Fontname", "Fontsize", "PrimaryColour", "SecondaryColour",
-    "OutlineColour", "BackColour", "Bold", "Italic", "Underline", "StrikeOut",
-    "ScaleX", "ScaleY", "Spacing", "Angle", "BorderStyle", "Outline", "Shadow",
-    "Alignment", "MarginL", "MarginR", "MarginV", "Encoding",
+    "Name",
+    "Fontname",
+    "Fontsize",
+    "PrimaryColour",
+    "SecondaryColour",
+    "OutlineColour",
+    "BackColour",
+    "Bold",
+    "Italic",
+    "Underline",
+    "StrikeOut",
+    "ScaleX",
+    "ScaleY",
+    "Spacing",
+    "Angle",
+    "BorderStyle",
+    "Outline",
+    "Shadow",
+    "Alignment",
+    "MarginL",
+    "MarginR",
+    "MarginV",
+    "Encoding",
 )
 _EVENT_FIELDS = (
-    "Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR",
-    "MarginV", "Effect", "Text",
+    "Layer",
+    "Start",
+    "End",
+    "Style",
+    "Name",
+    "MarginL",
+    "MarginR",
+    "MarginV",
+    "Effect",
+    "Text",
 )
 
 
@@ -47,9 +74,13 @@ def validate_ass_template(template: str) -> str:
     text = str(template or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
         raise AppError("INVALID_ASS_TEMPLATE", "ASS 模板不能为空。")
-    errors = [f"缺少 {section}" for section in _REQUIRED_SECTIONS if section not in text]
+    errors = [
+        f"缺少 {section}" for section in _REQUIRED_SECTIONS if section not in text
+    ]
     lines = [line.strip() for line in text.split("\n")]
-    script_info = next((line for line in lines if line.lower().startswith("scripttype:")), "")
+    script_info = next(
+        (line for line in lines if line.lower().startswith("scripttype:")), ""
+    )
     if script_info.lower() != "scripttype: v4.00+":
         errors.append("[Script Info] 必须包含 ScriptType: v4.00+")
     sections: dict[str, list[str]] = {}
@@ -61,7 +92,14 @@ def validate_ass_template(template: str) -> str:
         elif current:
             sections[current].append(line)
     style_lines = sections.get("[V4+ Styles]", [])
-    style_format = next((line.partition(":")[2].strip() for line in style_lines if line.lower().startswith("format:")), "")
+    style_format = next(
+        (
+            line.partition(":")[2].strip()
+            for line in style_lines
+            if line.lower().startswith("format:")
+        ),
+        "",
+    )
     if not style_format:
         errors.append("[V4+ Styles] 缺少 Format 定义")
     else:
@@ -85,7 +123,14 @@ def validate_ass_template(template: str) -> str:
         elif style_counts.get(name, 0) != 1:
             errors.append(f"{name} 样式必须且只能定义一次")
     event_lines = sections.get("[Events]", [])
-    event_format = next((line.partition(":")[2].strip() for line in event_lines if line.lower().startswith("format:")), "")
+    event_format = next(
+        (
+            line.partition(":")[2].strip()
+            for line in event_lines
+            if line.lower().startswith("format:")
+        ),
+        "",
+    )
     if not event_format:
         errors.append("[Events] 缺少 Format 定义")
     elif tuple(part.strip() for part in event_format.split(",")) != _EVENT_FIELDS:
@@ -93,7 +138,10 @@ def validate_ass_template(template: str) -> str:
     if any(line.lower().startswith("dialogue:") for line in event_lines):
         errors.append("模板只允许包含排头和样式定义，不允许预置 Dialogue 字幕事件")
     if errors:
-        raise AppError("INVALID_ASS_TEMPLATE", "ASS 模板不符合要求：\n" + "\n".join(f"• {item}" for item in errors))
+        raise AppError(
+            "INVALID_ASS_TEMPLATE",
+            "ASS 模板不符合要求：\n" + "\n".join(f"• {item}" for item in errors),
+        )
     return text + "\n"
 
 
@@ -124,11 +172,14 @@ def render_ass(
         raise AppError("INVALID_MODE", f"ASS 不支持字幕输出模式：{mode}")
     source_style = "EN" if source_language == "en" else "JP"
     source_formatter = format_en_cue if source_style == "EN" else format_ja_cue
-    events: list[str] = []
+    source_events: list[str] = []
+    translation_events: list[str] = []
     exported = 0
     for idx, cue in enumerate(cues):
         start = _ass_timestamp(float(cue.get("start", 0.0)))
-        end = _ass_timestamp(max(float(cue.get("start", 0.0)) + 0.05, float(cue.get("end", 0.05))))
+        end = _ass_timestamp(
+            max(float(cue.get("start", 0.0)) + 0.05, float(cue.get("end", 0.05)))
+        )
         source = source_formatter(str(cue.get("text") or ""))
         translation = (
             format_target_cue(str(translations[idx] or ""), target_lang="简体中文")
@@ -137,13 +188,22 @@ def render_ass(
         )
         if mode == "zh":
             if translation:
-                events.append(f"Dialogue: 0,{start},{end},CN,,0,0,0,,{_ass_text(translation)}")
+                translation_events.append(
+                    f"Dialogue: 0,{start},{end},CN,,0,0,0,,{_ass_text(translation)}"
+                )
                 exported += 1
             continue
         if source:
-            events.append(f"Dialogue: 0,{start},{end},{source_style},,0,0,0,,{{\\an8}}{_ass_text(source)}")
+            source_events.append(
+                f"Dialogue: 0,{start},{end},{source_style},,0,0,0,,{_ass_text(source)}"
+            )
         if translation:
-            events.append(f"Dialogue: 0,{start},{end},CN,,0,0,0,,{{\\an2}}{_ass_text(translation)}")
+            translation_events.append(
+                f"Dialogue: 0,{start},{end},CN,,0,0,0,,{_ass_text(translation)}"
+            )
         if source or translation:
             exported += 1
+    # Keep source-language events together, followed by all Simplified Chinese events.
+    # Positioning is controlled by the user's JP/EN/CN ASS styles, not inline override tags.
+    events = source_events + translation_events
     return header + ("\n".join(events) + "\n" if events else ""), exported

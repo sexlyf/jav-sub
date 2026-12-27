@@ -69,7 +69,7 @@ def _read_schema_json(path: Path, schema: str) -> dict[str, Any] | None:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict) and data.get("schema") == schema:
             return data
-    except (OSError, ValueError):
+    except OSError, ValueError:
         pass
     return None
 
@@ -137,7 +137,9 @@ class AsrModelPairInfo:
     model_sha256: str
     mmproj_sha256: str
     revision: str = ""
-    installed_via: str = "discovered"  # "bundled" | "hf_manual" | "discovered" | "custom"
+    installed_via: str = (
+        "discovered"  # "bundled" | "hf_manual" | "discovered" | "custom"
+    )
     superseded_bundled_pair: tuple[str, str] | None = None
     is_custom: bool = False
 
@@ -174,7 +176,10 @@ def get_bundled_asr_spec() -> AsrModelTargetSpec:
 
 def is_custom_asr_model(snapshot: ConfigSnapshot) -> bool:
     """Return True when the user configured a custom repo, filename, or explicit local path."""
-    if snapshot.raw("ASR_GGUF_PATH", "").strip() or snapshot.raw("ASR_MMPROJ_PATH", "").strip():
+    if (
+        snapshot.raw("ASR_GGUF_PATH", "").strip()
+        or snapshot.raw("ASR_MMPROJ_PATH", "").strip()
+    ):
         return True
     bundled = get_bundled_asr_spec()
     return (
@@ -184,7 +189,9 @@ def is_custom_asr_model(snapshot: ConfigSnapshot) -> bool:
     ) != (bundled.repo, bundled.model_file, bundled.mmproj_file)
 
 
-def compute_file_sha256(path: Path, *, cancel_event: threading.Event | None = None) -> str:
+def compute_file_sha256(
+    path: Path, *, cancel_event: threading.Event | None = None
+) -> str:
     return sha256_file(path, chunk_size=2 * 1024 * 1024, cancel_event=cancel_event)
 
 
@@ -196,18 +203,28 @@ def _read_sha256_cache(cache_path: Path) -> dict[str, dict[str, Any]]:
     return {}
 
 
-def _store_sha256_entry(paths: WorkspacePaths, resolved: Path, size: int, mtime_ns: int, sha256: str) -> None:
+def _store_sha256_entry(
+    paths: WorkspacePaths, resolved: Path, size: int, mtime_ns: int, sha256: str
+) -> None:
     cache_path = paths.models_dir / GGUF_SHA256_CACHE_FILENAME
     with _HASH_CACHE_LOCK:
         entries = _read_sha256_cache(cache_path)
-        entries[str(resolved).lower()] = {"size": size, "mtime_ns": mtime_ns, "sha256": sha256.lower()}
+        entries[str(resolved).lower()] = {
+            "size": size,
+            "mtime_ns": mtime_ns,
+            "sha256": sha256.lower(),
+        }
         try:
-            write_json_atomic(cache_path, {"schema": GGUF_SHA256_CACHE_SCHEMA, "entries": entries})
+            write_json_atomic(
+                cache_path, {"schema": GGUF_SHA256_CACHE_SCHEMA, "entries": entries}
+            )
         except OSError:
             pass
 
 
-def _record_verified_sha256(paths: WorkspacePaths, file_path: Path, sha256: str) -> None:
+def _record_verified_sha256(
+    paths: WorkspacePaths, file_path: Path, sha256: str
+) -> None:
     resolved = Path(file_path).resolve()
     try:
         st = resolved.stat()
@@ -238,7 +255,9 @@ def get_cached_file_sha256(
 
     size, mtime_ns = int(st.st_size), int(st.st_mtime_ns)
     with _HASH_CACHE_LOCK:
-        hit = _read_sha256_cache(paths.models_dir / GGUF_SHA256_CACHE_FILENAME).get(str(resolved).lower())
+        hit = _read_sha256_cache(paths.models_dir / GGUF_SHA256_CACHE_FILENAME).get(
+            str(resolved).lower()
+        )
     if (
         hit
         and int(hit.get("size", -1)) == size
@@ -274,7 +293,9 @@ def _resolve_manifest_path(paths: WorkspacePaths, raw: str) -> Path:
 
 
 def read_active_asr_manifest(paths: WorkspacePaths) -> dict[str, Any] | None:
-    return _read_schema_json(paths.models_dir / ASR_MANIFEST_FILENAME, ASR_MANIFEST_SCHEMA)
+    return _read_schema_json(
+        paths.models_dir / ASR_MANIFEST_FILENAME, ASR_MANIFEST_SCHEMA
+    )
 
 
 def write_active_asr_manifest(
@@ -305,7 +326,9 @@ def write_active_asr_manifest(
         "model_bytes": int(m_res.stat().st_size) if m_res.is_file() else 0,
         "mmproj_bytes": int(p_res.stat().st_size) if p_res.is_file() else 0,
         "installed_via": installed_via,
-        "superseded_bundled_pair": list(superseded_bundled_pair) if superseded_bundled_pair else [],
+        "superseded_bundled_pair": list(superseded_bundled_pair)
+        if superseded_bundled_pair
+        else [],
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     write_json_atomic(paths.models_dir / ASR_MANIFEST_FILENAME, payload)
@@ -315,7 +338,9 @@ def write_active_asr_manifest(
 
 
 def read_dismissed_asr_pairs(paths: WorkspacePaths) -> set[str]:
-    data = _read_schema_json(paths.models_dir / ASR_UPDATE_STATE_FILENAME, ASR_UPDATE_STATE_SCHEMA)
+    data = _read_schema_json(
+        paths.models_dir / ASR_UPDATE_STATE_FILENAME, ASR_UPDATE_STATE_SCHEMA
+    )
     raw = data.get("dismissed_pairs") if data else None
     if isinstance(raw, list):
         return {str(item).strip().lower() for item in raw if str(item).strip()}
@@ -329,7 +354,9 @@ def save_dismissed_asr_pairs(paths: WorkspacePaths, dismissed: set[str]) -> None
     )
 
 
-def _find_hub_cached_gguf(paths: WorkspacePaths, repo_id: str, filename: str) -> Path | None:
+def _find_hub_cached_gguf(
+    paths: WorkspacePaths, repo_id: str, filename: str
+) -> Path | None:
     try:
         from huggingface_hub import try_to_load_from_cache
 
@@ -358,7 +385,9 @@ def _discover_legacy_default_pair(
         return (d_model.resolve(), d_mmproj.resolve())
     h_model = _find_hub_cached_gguf(paths, repo_id, model_file)
     h_mmproj = _find_hub_cached_gguf(paths, repo_id, mmproj_file)
-    return (h_model, h_mmproj) if (h_model is not None and h_mmproj is not None) else None
+    return (
+        (h_model, h_mmproj) if (h_model is not None and h_mmproj is not None) else None
+    )
 
 
 def inspect_local_asr_pair(
@@ -375,23 +404,51 @@ def inspect_local_asr_pair(
 
     def _pair_shas(m_path: Path, p_path: Path) -> tuple[str, str]:
         return (
-            get_cached_file_sha256(paths, m_path, allow_compute=allow_compute_hash, max_sync_bytes=max_sync_hash_bytes),
-            get_cached_file_sha256(paths, p_path, allow_compute=allow_compute_hash, max_sync_bytes=max_sync_hash_bytes),
+            get_cached_file_sha256(
+                paths,
+                m_path,
+                allow_compute=allow_compute_hash,
+                max_sync_bytes=max_sync_hash_bytes,
+            ),
+            get_cached_file_sha256(
+                paths,
+                p_path,
+                allow_compute=allow_compute_hash,
+                max_sync_bytes=max_sync_hash_bytes,
+            ),
         )
 
     if is_custom_asr_model(snapshot):
         try:
-            m_loc = _find_local_gguf(paths, repo, model_file, snapshot.raw("ASR_GGUF_PATH"))
-            p_loc = _find_local_gguf(paths, repo, mmproj_file, snapshot.raw("ASR_MMPROJ_PATH"))
+            m_loc = _find_local_gguf(
+                paths, repo, model_file, snapshot.raw("ASR_GGUF_PATH")
+            )
+            p_loc = _find_local_gguf(
+                paths, repo, mmproj_file, snapshot.raw("ASR_MMPROJ_PATH")
+            )
         except AppError:
             return None
         if m_loc is None or p_loc is None:
             return None
         m_sha, p_sha = _pair_shas(m_loc, p_loc)
-        return AsrModelPairInfo(repo, model_file, mmproj_file, m_loc, p_loc, m_sha, p_sha, installed_via="custom", is_custom=True)
+        return AsrModelPairInfo(
+            repo,
+            model_file,
+            mmproj_file,
+            m_loc,
+            p_loc,
+            m_sha,
+            p_sha,
+            installed_via="custom",
+            is_custom=True,
+        )
 
     manifest = read_active_asr_manifest(paths)
-    if manifest is not None and (manifest.get("repo"), manifest.get("model_file"), manifest.get("mmproj_file")) == (
+    if manifest is not None and (
+        manifest.get("repo"),
+        manifest.get("model_file"),
+        manifest.get("mmproj_file"),
+    ) == (
         repo,
         model_file,
         mmproj_file,
@@ -400,12 +457,20 @@ def inspect_local_asr_pair(
         p_path = _resolve_manifest_path(paths, str(manifest.get("mmproj_path") or ""))
         if _is_nonempty_file(m_path) and _is_nonempty_file(p_path):
             m_sha, p_sha = _pair_shas(m_path, p_path)
-            if not m_sha and _HEX64_RE.fullmatch(str(manifest.get("model_sha256") or "")):
+            if not m_sha and _HEX64_RE.fullmatch(
+                str(manifest.get("model_sha256") or "")
+            ):
                 m_sha = str(manifest["model_sha256"]).lower()
-            if not p_sha and _HEX64_RE.fullmatch(str(manifest.get("mmproj_sha256") or "")):
+            if not p_sha and _HEX64_RE.fullmatch(
+                str(manifest.get("mmproj_sha256") or "")
+            ):
                 p_sha = str(manifest["mmproj_sha256"]).lower()
             raw_sup = manifest.get("superseded_bundled_pair")
-            sup = (str(raw_sup[0]).lower(), str(raw_sup[1]).lower()) if isinstance(raw_sup, list) and len(raw_sup) == 2 else None
+            sup = (
+                (str(raw_sup[0]).lower(), str(raw_sup[1]).lower())
+                if isinstance(raw_sup, list) and len(raw_sup) == 2
+                else None
+            )
             return AsrModelPairInfo(
                 repo,
                 model_file,
@@ -425,8 +490,14 @@ def inspect_local_asr_pair(
     m_loc, p_loc = legacy
     m_sha, p_sha = _pair_shas(m_loc, p_loc)
     bundled = get_bundled_asr_spec()
-    inferred_rev = bundled.revision if (m_sha, p_sha) == (bundled.model_sha256, bundled.mmproj_sha256) else ""
-    return AsrModelPairInfo(repo, model_file, mmproj_file, m_loc, p_loc, m_sha, p_sha, revision=inferred_rev)
+    inferred_rev = (
+        bundled.revision
+        if (m_sha, p_sha) == (bundled.model_sha256, bundled.mmproj_sha256)
+        else ""
+    )
+    return AsrModelPairInfo(
+        repo, model_file, mmproj_file, m_loc, p_loc, m_sha, p_sha, revision=inferred_rev
+    )
 
 
 def collect_asr_model_protection(
@@ -505,10 +576,9 @@ def collect_asr_model_protection(
             except OSError:
                 pass
         try:
-            active_in_managed = (
-                active.model_path.resolve().is_relative_to(managed_root)
-                and active.mmproj_path.resolve().is_relative_to(managed_root)
-            )
+            active_in_managed = active.model_path.resolve().is_relative_to(
+                managed_root
+            ) and active.mmproj_path.resolve().is_relative_to(managed_root)
         except OSError:
             active_in_managed = False
 
@@ -535,23 +605,33 @@ def _stream_verified_hf_file(
 ) -> Path:
     """Download one file from a fixed HF commit revision and verify its content SHA-256."""
     dest = Path(dest_path).resolve()
-    if _is_nonempty_file(dest) and compute_file_sha256(dest, cancel_event=cancel_event) == expected_sha256.lower():
+    if (
+        _is_nonempty_file(dest)
+        and compute_file_sha256(dest, cancel_event=cancel_event)
+        == expected_sha256.lower()
+    ):
         if on_bytes is not None:
             on_bytes(int(dest.stat().st_size))
         return dest
 
     base = snapshot.hf_endpoint.rstrip("/")
-    url = f"{base}/{repo}/resolve/{quote(revision, safe='')}/{quote(filename, safe='/')}"
+    url = (
+        f"{base}/{repo}/resolve/{quote(revision, safe='')}/{quote(filename, safe='/')}"
+    )
     return stream_download_verified(
         url,
         dest,
-        client_factory=lambda: build_sync_http_client(snapshot, timeout_s=180.0, follow_redirects=True),
+        client_factory=lambda: build_sync_http_client(
+            snapshot, timeout_s=180.0, follow_redirects=True
+        ),
         expected_sha256=expected_sha256,
         expected_bytes=expected_bytes,
         attempts=3,
         cancel_event=cancel_event,
         cancel_message="模型下载已取消",
-        on_progress=(lambda done, _tot: on_bytes(done)) if on_bytes is not None else None,
+        on_progress=(lambda done, _tot: on_bytes(done))
+        if on_bytes is not None
+        else None,
         on_mismatch=lambda exp, act: AppError(
             "MODEL_HASH_MISMATCH",
             f"模型文件 {filename} SHA-256 校验失败（期望 {exp[:12]}，实际 {act[:12]}）。",
@@ -560,7 +640,9 @@ def _stream_verified_hf_file(
             "MODEL_DOWNLOAD_INCOMPLETE",
             f"模型文件 {filename} 下载大小异常（{got} / {exp} 字节）。",
         ),
-        on_failed=lambda exc: AppError("MODEL_DOWNLOAD_FAILED", f"下载模型文件 {filename} 失败：{exc}"),
+        on_failed=lambda exc: AppError(
+            "MODEL_DOWNLOAD_FAILED", f"下载模型文件 {filename} 失败：{exc}"
+        ),
         retry_non_app_only=True,
     )
 
@@ -576,7 +658,9 @@ def _download_and_stage_pair(
 ) -> tuple[Path, Path]:
     """Ensure both files of `target` exist locally and match their exact content SHA-256."""
     if not _HEX40_RE.fullmatch(target.revision):
-        raise AppError("MODEL_INVALID_REVISION", f"非法的模型提交版本标识：{target.revision!r}")
+        raise AppError(
+            "MODEL_INVALID_REVISION", f"非法的模型提交版本标识：{target.revision!r}"
+        )
     managed_root = (paths.models_dir / "asr-managed").resolve()
     managed_dir = (managed_root / target.revision.lower()[:12]).resolve()
     if managed_dir.parent != managed_root:
@@ -584,12 +668,31 @@ def _download_and_stage_pair(
     managed_dir.mkdir(parents=True, exist_ok=True)
 
     specs = (
-        ("主模型", target.model_file, target.model_sha256, target.model_bytes, existing_pair.model_path if existing_pair else None, existing_pair.model_sha256 if existing_pair else ""),
-        ("音频投影模型", target.mmproj_file, target.mmproj_sha256, target.mmproj_bytes, existing_pair.mmproj_path if existing_pair else None, existing_pair.mmproj_sha256 if existing_pair else ""),
+        (
+            "主模型",
+            target.model_file,
+            target.model_sha256,
+            target.model_bytes,
+            existing_pair.model_path if existing_pair else None,
+            existing_pair.model_sha256 if existing_pair else "",
+        ),
+        (
+            "音频投影模型",
+            target.mmproj_file,
+            target.mmproj_sha256,
+            target.mmproj_bytes,
+            existing_pair.mmproj_path if existing_pair else None,
+            existing_pair.mmproj_sha256 if existing_pair else "",
+        ),
     )
     reused: list[Path | None] = []
     for _label, _fname, exp_sha, _exp_bytes, cur_path, cur_sha in specs:
-        ok = cur_path is not None and cur_sha == exp_sha and cur_path.is_file() and compute_file_sha256(cur_path, cancel_event=cancel_event) == exp_sha
+        ok = (
+            cur_path is not None
+            and cur_sha == exp_sha
+            and cur_path.is_file()
+            and compute_file_sha256(cur_path, cancel_event=cancel_event) == exp_sha
+        )
         reused.append(cur_path.resolve() if ok and cur_path is not None else None)
 
     total_to_dl = sum(spec[3] for spec, hit in zip(specs, reused) if hit is None)
@@ -604,7 +707,11 @@ def _download_and_stage_pair(
         if not force and (now - last_emit_t) < 0.35:
             return
         last_emit_t = now
-        pct = min(99.0, (completed_bytes + current_bytes) * 100.0 / total_to_dl) if total_to_dl > 0 else 95.0
+        pct = (
+            min(99.0, (completed_bytes + current_bytes) * 100.0 / total_to_dl)
+            if total_to_dl > 0
+            else 95.0
+        )
         on_progress(round(pct, 1), f"正在下载{file_label} ({pct:.0f}%)...")
 
     final_paths: list[Path] = []
@@ -654,9 +761,23 @@ def ensure_asr_model_pair(
             cancel_event=cancel_event,
             on_status=on_status,
         )
-        m_sha = get_cached_file_sha256(paths, m_path, allow_compute=True, cancel_event=cancel_event)
-        p_sha = get_cached_file_sha256(paths, p_path, allow_compute=True, cancel_event=cancel_event)
-        return AsrModelPairInfo(repo, model_file, mmproj_file, m_path, p_path, m_sha, p_sha, installed_via="custom", is_custom=True)
+        m_sha = get_cached_file_sha256(
+            paths, m_path, allow_compute=True, cancel_event=cancel_event
+        )
+        p_sha = get_cached_file_sha256(
+            paths, p_path, allow_compute=True, cancel_event=cancel_event
+        )
+        return AsrModelPairInfo(
+            repo,
+            model_file,
+            mmproj_file,
+            m_path,
+            p_path,
+            m_sha,
+            p_sha,
+            installed_via="custom",
+            is_custom=True,
+        )
 
     bundled = get_bundled_asr_spec()
     m_path, p_path = _download_and_stage_pair(
@@ -694,9 +815,14 @@ def ensure_asr_model_pair(
     )
 
 
-def _extract_file_meta_from_siblings(siblings: list[dict[str, Any]], filename: str) -> tuple[str, int] | None:
+def _extract_file_meta_from_siblings(
+    siblings: list[dict[str, Any]], filename: str
+) -> tuple[str, int] | None:
     for item in siblings:
-        if not isinstance(item, dict) or str(item.get("rfilename") or item.get("path") or "").strip() != filename:
+        if (
+            not isinstance(item, dict)
+            or str(item.get("rfilename") or item.get("path") or "").strip() != filename
+        ):
             continue
         lfs = item.get("lfs") if isinstance(item.get("lfs"), dict) else {}
         sha = str(lfs.get("oid") or lfs.get("sha256") or "").strip().lower()
@@ -718,7 +844,9 @@ def fetch_hf_asr_latest(
 ) -> AsrModelTargetSpec:
     """Query HF Hub API for the latest commit SHA and LFS SHA-256 of both ASR GGUF files."""
     base = snapshot.hf_endpoint.rstrip("/")
-    with build_sync_http_client(snapshot, timeout_s=20.0, follow_redirects=True) as client:
+    with build_sync_http_client(
+        snapshot, timeout_s=20.0, follow_redirects=True
+    ) as client:
         resp = client.get(f"{base}/api/models/{repo_id}?blobs=true")
         resp.raise_for_status()
         data = resp.json()
@@ -727,21 +855,45 @@ def fetch_hf_asr_latest(
         commit = str(data.get("sha") or "").strip().lower()
         if not _HEX40_RE.fullmatch(commit):
             raise ValueError(f"HF 模型元数据 commit sha 无效：{commit!r}")
-        siblings = data.get("siblings") if isinstance(data.get("siblings"), list) else []
+        siblings = (
+            data.get("siblings") if isinstance(data.get("siblings"), list) else []
+        )
         m_meta = _extract_file_meta_from_siblings(siblings, model_file)
         p_meta = _extract_file_meta_from_siblings(siblings, mmproj_file)
         if m_meta is None or p_meta is None:
-            tree_resp = client.get(f"{base}/api/models/{repo_id}/tree/{quote(commit, safe='')}")
+            tree_resp = client.get(
+                f"{base}/api/models/{repo_id}/tree/{quote(commit, safe='')}"
+            )
             tree_resp.raise_for_status()
             tree_items = tree_resp.json()
             if isinstance(tree_items, list):
-                m_meta = m_meta or _extract_file_meta_from_siblings(tree_items, model_file)
-                p_meta = p_meta or _extract_file_meta_from_siblings(tree_items, mmproj_file)
+                m_meta = m_meta or _extract_file_meta_from_siblings(
+                    tree_items, model_file
+                )
+                p_meta = p_meta or _extract_file_meta_from_siblings(
+                    tree_items, mmproj_file
+                )
 
     if m_meta is None or p_meta is None:
-        missing = [n for n, meta in ((model_file, m_meta), (mmproj_file, p_meta)) if meta is None]
-        raise ValueError(f"远端仓库缺少目标权重文件的 LFS SHA-256 信息：{', '.join(missing)}")
-    return AsrModelTargetSpec(repo_id, commit, model_file, mmproj_file, m_meta[0], p_meta[0], m_meta[1], p_meta[1], "hf_latest")
+        missing = [
+            n
+            for n, meta in ((model_file, m_meta), (mmproj_file, p_meta))
+            if meta is None
+        ]
+        raise ValueError(
+            f"远端仓库缺少目标权重文件的 LFS SHA-256 信息：{', '.join(missing)}"
+        )
+    return AsrModelTargetSpec(
+        repo_id,
+        commit,
+        model_file,
+        mmproj_file,
+        m_meta[0],
+        p_meta[0],
+        m_meta[1],
+        p_meta[1],
+        "hf_latest",
+    )
 
 
 def _remote_missing_local_state(remote: AsrModelTargetSpec) -> dict[str, Any]:
@@ -794,14 +946,26 @@ class AsrModelUpdateManager:
         self._state = _make_state()
 
     @staticmethod
-    def _default_trial_load(runtime_dir: Path, model_path: Path, mmproj_path: Path) -> None:
+    def _default_trial_load(
+        runtime_dir: Path, model_path: Path, mmproj_path: Path
+    ) -> None:
         from asr.moss_ggml_engine import MossGgmlEngine
 
-        engine = MossGgmlEngine(runtime_dir=runtime_dir, model_path=model_path, mmproj_path=mmproj_path, gpu_device_index=0)
+        engine = MossGgmlEngine(
+            runtime_dir=runtime_dir,
+            model_path=model_path,
+            mmproj_path=mmproj_path,
+            gpu_device_index=0,
+        )
         engine.close()
 
-    def _set_candidate_locked(self, candidate: AsrModelTargetSpec | None, explicit: bool) -> None:
-        if self._remote_candidate is not candidate or self._remote_candidate_explicit != explicit:
+    def _set_candidate_locked(
+        self, candidate: AsrModelTargetSpec | None, explicit: bool
+    ) -> None:
+        if (
+            self._remote_candidate is not candidate
+            or self._remote_candidate_explicit != explicit
+        ):
             self._remote_candidate = candidate
             self._remote_candidate_explicit = explicit
             self._candidate_gen += 1
@@ -812,9 +976,13 @@ class AsrModelUpdateManager:
 
     def _emit(self) -> None:
         if self.event_bus is not None:
-            self.event_bus.publish(AppEvent(kind="model_update", extra={"model_update": self.status()}))
+            self.event_bus.publish(
+                AppEvent(kind="model_update", extra={"model_update": self.status()})
+            )
 
-    def status(self, *, refresh: bool = False, allow_compute_hash: bool = False) -> dict[str, Any]:
+    def status(
+        self, *, refresh: bool = False, allow_compute_hash: bool = False
+    ) -> dict[str, Any]:
         if refresh and not self.is_updating():
             self.refresh_local_status(
                 allow_compute_hash=True,
@@ -831,7 +999,9 @@ class AsrModelUpdateManager:
             if self._bg_refreshing:
                 return
             self._bg_refreshing = True
-        threading.Thread(target=self._safe_bg_refresh, name="asr-model-status-refresh", daemon=True).start()
+        threading.Thread(
+            target=self._safe_bg_refresh, name="asr-model-status-refresh", daemon=True
+        ).start()
 
     def _safe_bg_refresh(self) -> None:
         try:
@@ -856,7 +1026,10 @@ class AsrModelUpdateManager:
         explicit_remote: bool,
     ) -> dict[str, Any]:
         bundled = get_bundled_asr_spec()
-        matches_bundled = bool(active.model_sha256) and (active.model_sha256, active.mmproj_sha256) == (
+        matches_bundled = bool(active.model_sha256) and (
+            active.model_sha256,
+            active.mmproj_sha256,
+        ) == (
             bundled.model_sha256,
             bundled.mmproj_sha256,
         )
@@ -865,7 +1038,8 @@ class AsrModelUpdateManager:
             not explicit_remote
             and target.source == "bundled"
             and active.installed_via == "hf_manual"
-            and active.superseded_bundled_pair == (bundled.model_sha256, bundled.mmproj_sha256)
+            and active.superseded_bundled_pair
+            == (bundled.model_sha256, bundled.mmproj_sha256)
         ):
             rev_short = active.revision[:7] if active.revision else "已安装"
             return _make_state(
@@ -898,7 +1072,9 @@ class AsrModelUpdateManager:
                 active_summary=f"当前：{label} ({rev[:7]})",
             )
 
-        dl_bytes = (target.model_bytes if "model" in changed else 0) + (target.mmproj_bytes if "mmproj" in changed else 0)
+        dl_bytes = (target.model_bytes if "model" in changed else 0) + (
+            target.mmproj_bytes if "mmproj" in changed else 0
+        )
         size_label = format_byte_size(dl_bytes)
         desc = _CHANGE_LABELS.get(tuple(changed), "")
         rev_short = target.revision[:7]
@@ -943,13 +1119,22 @@ class AsrModelUpdateManager:
     ) -> dict[str, Any]:
         """Re-evaluate local active MOSS pair strictly offline without clobbering active downloads."""
         with self._lock:
-            if (not _allow_while_updating and self._updating) or self._state["state"] in _BUSY_STATES:
+            if (not _allow_while_updating and self._updating) or self._state[
+                "state"
+            ] in _BUSY_STATES:
                 return dict(self._state)
-            remote, remote_explicit, gen = self._remote_candidate, self._remote_candidate_explicit, self._candidate_gen
+            remote, remote_explicit, gen = (
+                self._remote_candidate,
+                self._remote_candidate_explicit,
+                self._candidate_gen,
+            )
 
         snap = self.settings.current()
         active = inspect_local_asr_pair(
-            self.paths, snap, allow_compute_hash=allow_compute_hash, max_sync_hash_bytes=max_sync_hash_bytes
+            self.paths,
+            snap,
+            allow_compute_hash=allow_compute_hash,
+            max_sync_hash_bytes=max_sync_hash_bytes,
         )
         if is_custom_asr_model(snap):
             next_state = _make_state(
@@ -1011,24 +1196,45 @@ class AsrModelUpdateManager:
         if background and snap.get("JAV_SUB_DISABLE_UPDATE_CHECK", False):
             return self.status()
         if is_custom_asr_model(snap):
-            return self.status() if background else self.refresh_local_status(allow_compute_hash=True, emit=True)
-        if background and inspect_local_asr_pair(self.paths, snap, allow_compute_hash=True) is None:
+            return (
+                self.status()
+                if background
+                else self.refresh_local_status(allow_compute_hash=True, emit=True)
+            )
+        if (
+            background
+            and inspect_local_asr_pair(self.paths, snap, allow_compute_hash=True)
+            is None
+        ):
             return self.status()
         with self._lock:
             if self._updating or (
-                background and (self._state["state"] == "checking" or self._remote_candidate_explicit)
+                background
+                and (
+                    self._state["state"] == "checking"
+                    or self._remote_candidate_explicit
+                )
             ):
                 return dict(self._state)
             self._check_seq += 1
             check_seq = self._check_seq
             if not background:
-                self._state.update(state="checking", message="正在检查 HuggingFace 最新模型权重...", error_detail="")
+                self._state.update(
+                    state="checking",
+                    message="正在检查 HuggingFace 最新模型权重...",
+                    error_detail="",
+                )
         if not background:
             self._emit()
 
         try:
             bundled = get_bundled_asr_spec()
-            remote = fetch_hf_asr_latest(snap, repo_id=bundled.repo, model_file=bundled.model_file, mmproj_file=bundled.mmproj_file)
+            remote = fetch_hf_asr_latest(
+                snap,
+                repo_id=bundled.repo,
+                model_file=bundled.model_file,
+                mmproj_file=bundled.mmproj_file,
+            )
             if background and remote.pair_key == bundled.pair_key:
                 return self.status()
             active = inspect_local_asr_pair(self.paths, snap, allow_compute_hash=True)
@@ -1038,7 +1244,10 @@ class AsrModelUpdateManager:
                 evaluated = _remote_missing_local_state(remote)
             else:
                 evaluated = self._evaluate_against_target(
-                    active, remote, read_dismissed_asr_pairs(self.paths), explicit_remote=not background
+                    active,
+                    remote,
+                    read_dismissed_asr_pairs(self.paths),
+                    explicit_remote=not background,
                 )
                 if background and not evaluated["update_available"]:
                     return self.status()
@@ -1081,7 +1290,10 @@ class AsrModelUpdateManager:
     def start_update(self) -> dict[str, Any]:
         snap = self.settings.current()
         if is_custom_asr_model(snap):
-            raise AppError("MODEL_CUSTOM_CONFIG", "当前使用自定义语音模型路径或仓库，不支持在线覆盖更新。")
+            raise AppError(
+                "MODEL_CUSTOM_CONFIG",
+                "当前使用自定义语音模型路径或仓库，不支持在线覆盖更新。",
+            )
         ok, reason = self._can_apply()
         if not ok:
             raise AppError("MODEL_UPDATE_BLOCKED", reason)
@@ -1093,10 +1305,20 @@ class AsrModelUpdateManager:
             self._updating = True
             self._check_seq += 1
             self._cancel_event = cancel_ev
-            self._state.update(state="downloading", progress=0.0, message="正在准备下载新版语音识别模型...", can_update=False)
+            self._state.update(
+                state="downloading",
+                progress=0.0,
+                message="正在准备下载新版语音识别模型...",
+                can_update=False,
+            )
         self._emit()
         try:
-            threading.Thread(target=self._run_update_worker, args=(target, snap, cancel_ev), name="asr-model-updater", daemon=True).start()
+            threading.Thread(
+                target=self._run_update_worker,
+                args=(target, snap, cancel_ev),
+                name="asr-model-updater",
+                daemon=True,
+            ).start()
         except BaseException:
             with self._lock:
                 self._updating = False
@@ -1114,12 +1336,19 @@ class AsrModelUpdateManager:
     def _finish_to_refreshed(self, message: str) -> None:
         with self._lock:
             self._state["state"] = "idle"
-        self.refresh_local_status(allow_compute_hash=False, emit=False, _allow_while_updating=True)
+        self.refresh_local_status(
+            allow_compute_hash=False, emit=False, _allow_while_updating=True
+        )
         with self._lock:
             self._state["message"] = message
         self._emit()
 
-    def _run_update_worker(self, target: AsrModelTargetSpec, snap: ConfigSnapshot, cancel_ev: threading.Event) -> None:
+    def _run_update_worker(
+        self,
+        target: AsrModelTargetSpec,
+        snap: ConfigSnapshot,
+        cancel_ev: threading.Event,
+    ) -> None:
         bundled = get_bundled_asr_spec()
         try:
             existing = inspect_local_asr_pair(self.paths, snap, allow_compute_hash=True)
@@ -1130,20 +1359,34 @@ class AsrModelUpdateManager:
                 self._emit()
 
             m_path, p_path = _download_and_stage_pair(
-                self.paths, snap, target, existing_pair=existing, cancel_event=cancel_ev, on_progress=_on_prog
+                self.paths,
+                snap,
+                target,
+                existing_pair=existing,
+                cancel_event=cancel_ev,
+                on_progress=_on_prog,
             )
             if cancel_ev.is_set():
                 raise JobCancelledError("模型更新已取消")
 
-            matches_bundled = (target.model_sha256, target.mmproj_sha256) == (bundled.model_sha256, bundled.mmproj_sha256)
+            matches_bundled = (target.model_sha256, target.mmproj_sha256) == (
+                bundled.model_sha256,
+                bundled.mmproj_sha256,
+            )
             if not matches_bundled:
                 with self._lock:
-                    self._state.update(state="verifying", progress=99.0, message="正在校验新权重与本地 CUDA 运行库兼容性...")
+                    self._state.update(
+                        state="verifying",
+                        progress=99.0,
+                        message="正在校验新权重与本地 CUDA 运行库兼容性...",
+                    )
                 self._emit()
                 ok, reason = self._can_apply()
                 if not ok:
                     raise AppError("MODEL_UPDATE_BLOCKED", reason)
-                runtime_dir = ensure_llama_runtime(self.paths, snap, require_ggml_dlls=True, cancel_event=cancel_ev)
+                runtime_dir = ensure_llama_runtime(
+                    self.paths, snap, require_ggml_dlls=True, cancel_event=cancel_ev
+                )
                 with self.gpu.lease("asr", cancel_event=cancel_ev, timeout_s=60.0):
                     if self._evict_asr_worker is not None:
                         self._evict_asr_worker()
@@ -1168,9 +1411,17 @@ class AsrModelUpdateManager:
                 self._check_seq += 1
                 self._set_candidate_locked(None, False)
             rev_short = target.revision[:7]
-            self._finish_to_refreshed(f"语音识别模型已更新至 {rev_short}，下次任务自动生效")
+            self._finish_to_refreshed(
+                f"语音识别模型已更新至 {rev_short}，下次任务自动生效"
+            )
             if self.event_bus is not None:
-                self.event_bus.publish(AppEvent(kind="log", message=f"语音识别模型已更新至 {rev_short}（下次任务自动生效）", level="info"))
+                self.event_bus.publish(
+                    AppEvent(
+                        kind="log",
+                        message=f"语音识别模型已更新至 {rev_short}（下次任务自动生效）",
+                        level="info",
+                    )
+                )
         except JobCancelledError:
             self._finish_to_refreshed("已取消模型更新，继续使用本地已有权重")
         except Exception as exc:

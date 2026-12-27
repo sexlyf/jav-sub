@@ -60,7 +60,13 @@ def _is_corruption_error(exc: BaseException) -> bool:
     msg = str(exc).lower()
     return any(
         tok in msg
-        for tok in ("malformed", "not a database", "corrupt", "file is encrypted", "disk image")
+        for tok in (
+            "malformed",
+            "not a database",
+            "corrupt",
+            "file is encrypted",
+            "disk image",
+        )
     )
 
 
@@ -86,7 +92,7 @@ def _validate_segments(raw: Any) -> list[dict[str, Any]] | None:
         try:
             start_f = float(start)
             end_f = float(end)
-        except (TypeError, ValueError, OverflowError):
+        except TypeError, ValueError, OverflowError:
             return None
         if not (math.isfinite(start_f) and math.isfinite(end_f)) or end_f < start_f:
             return None
@@ -215,7 +221,11 @@ class AsrChunkCache:
             ).fetchone()
             if row is not None:
                 raw_blob, last_accessed = row[0], int(row[1] or 0)
-                raw_text = raw_blob.decode("utf-8") if isinstance(raw_blob, (bytes, bytearray)) else str(raw_blob)
+                raw_text = (
+                    raw_blob.decode("utf-8")
+                    if isinstance(raw_blob, (bytes, bytearray))
+                    else str(raw_blob)
+                )
                 parsed = json.loads(raw_text)
                 segments = _validate_segments(parsed)
                 if segments is not None:
@@ -223,10 +233,16 @@ class AsrChunkCache:
                     if now - last_accessed >= _TOUCH_UPDATE_THRESHOLD_S:
                         self._pending_touches.add((signature, pcm_sha256))
                     return segments
-                logger.warning("ASR 缓存条目内容损坏，按未命中处理：%s/%s", signature, pcm_sha256[:8])
+                logger.warning(
+                    "ASR 缓存条目内容损坏，按未命中处理：%s/%s",
+                    signature,
+                    pcm_sha256[:8],
+                )
                 return None
-        except (UnicodeDecodeError, ValueError):
-            logger.warning("ASR 缓存条目 JSON 损坏，按未命中处理：%s/%s", signature, pcm_sha256[:8])
+        except UnicodeDecodeError, ValueError:
+            logger.warning(
+                "ASR 缓存条目 JSON 损坏，按未命中处理：%s/%s", signature, pcm_sha256[:8]
+            )
             return None
         except sqlite3.Error as exc:
             self._handle_db_error("read", exc)
@@ -242,12 +258,16 @@ class AsrChunkCache:
             return False
         validated = _validate_segments(segments)
         if validated is None:
-            logger.warning("拒绝写入格式异常的 ASR 缓存条目：%s/%s", signature, pcm_sha256[:8])
+            logger.warning(
+                "拒绝写入格式异常的 ASR 缓存条目：%s/%s", signature, pcm_sha256[:8]
+            )
             return False
         conn = self._ensure_conn(create=True)
         if conn is None:
             return False
-        blob = json.dumps(validated, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        blob = json.dumps(validated, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
         now = int(time.time())
         try:
             conn.execute(
@@ -285,7 +305,11 @@ class AsrChunkCache:
             return False
 
     def flush_touches(self) -> None:
-        if not self._pending_touches or self._conn is None or self._disabled_due_to_error:
+        if (
+            not self._pending_touches
+            or self._conn is None
+            or self._disabled_due_to_error
+        ):
             self._pending_touches.clear()
             return
         now = int(time.time())
@@ -313,7 +337,9 @@ class AsrChunkCache:
         if conn is None:
             return 0
         try:
-            row = conn.execute("SELECT COUNT(*), COALESCE(SUM(payload_bytes), 0) FROM asr_chunks").fetchone()
+            row = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(payload_bytes), 0) FROM asr_chunks"
+            ).fetchone()
             if row is None:
                 return 0
             total_count = int(row[0] or 0)
@@ -353,11 +379,17 @@ class AsrChunkCache:
                 try:
                     # Must drain incremental_vacuum cursor with fetchall() so SQLite actually frees pages.
                     for _ in range(4):
-                        before = int(conn.execute("PRAGMA freelist_count").fetchone()[0] or 0)
+                        before = int(
+                            conn.execute("PRAGMA freelist_count").fetchone()[0] or 0
+                        )
                         if before <= 0:
                             break
-                        conn.execute(f"PRAGMA incremental_vacuum({_INCREMENTAL_VACUUM_PAGES})").fetchall()
-                        after = int(conn.execute("PRAGMA freelist_count").fetchone()[0] or 0)
+                        conn.execute(
+                            f"PRAGMA incremental_vacuum({_INCREMENTAL_VACUUM_PAGES})"
+                        ).fetchall()
+                        after = int(
+                            conn.execute("PRAGMA freelist_count").fetchone()[0] or 0
+                        )
                         if after >= before:
                             break
                     conn.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchall()

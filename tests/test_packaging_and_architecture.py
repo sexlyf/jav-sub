@@ -20,17 +20,23 @@ from core.paths import write_json_atomic  # noqa: E402
 def test_build_setup_ps1_is_strictly_ascii() -> None:
     raw = (REPO_ROOT / "packaging" / "build_setup.ps1").read_bytes()
     non_ascii = [b for b in raw if b > 127]
-    assert not non_ascii, "packaging/build_setup.ps1 must stay strictly ASCII for PowerShell 5.1"
+    assert not non_ascii, (
+        "packaging/build_setup.ps1 must stay strictly ASCII for PowerShell 5.1"
+    )
 
 
 def test_windowless_spec_and_cli_rescue_wrapper(tmp_path: Path) -> None:
-    spec_text = (REPO_ROOT / "packaging" / "jav-sub-setup.spec").read_text(encoding="utf-8")
+    spec_text = (REPO_ROOT / "packaging" / "jav-sub-setup.spec").read_text(
+        encoding="utf-8"
+    )
     assert "console=False" in spec_text
 
     cmd_path = REPO_ROOT / "packaging" / "jav-sub-cli.cmd"
     assert cmd_path.is_file()
     raw = cmd_path.read_bytes()
-    assert not [b for b in raw if b > 127], "packaging/jav-sub-cli.cmd must stay strictly ASCII"
+    assert not [b for b in raw if b > 127], (
+        "packaging/jav-sub-cli.cmd must stay strictly ASCII"
+    )
 
     if sys.platform == "win32":
         scripts = tmp_path / ".venv" / "Scripts"
@@ -51,7 +57,9 @@ def test_retired_offline_bundle_files_stay_removed() -> None:
         "packaging/prepare_default_model.py",
         "packaging/model-pins.json",
     ):
-        assert not (REPO_ROOT / retired).exists(), f"Retired file resurrected: {retired}"
+        assert not (REPO_ROOT / retired).exists(), (
+            f"Retired file resurrected: {retired}"
+        )
 
 
 def test_no_heavy_ml_frameworks_installed() -> None:
@@ -69,7 +77,9 @@ def test_release_index_manifest_and_zip_archive_roundtrip(tmp_path: Path) -> Non
     (payload / "bin").mkdir(parents=True)
     (payload / "jav-sub.exe").write_bytes(b"exe")
     (payload / "launcher.py").write_text("# launcher\n", encoding="utf-8")
-    (payload / "pyproject.toml").write_text('[project]\nname = "jav-sub"\nversion = "1.1.0"\n', encoding="utf-8")
+    (payload / "pyproject.toml").write_text(
+        '[project]\nname = "jav-sub"\nversion = "1.1.0"\n', encoding="utf-8"
+    )
     (payload / "uv.lock").write_text("version = 1\n", encoding="utf-8")
     (payload / "src" / "core" / "paths.py").write_text("x = 1\n", encoding="utf-8")
     (payload / "bin" / "ffmpeg.exe").write_bytes(b"ffmpeg")
@@ -85,7 +95,9 @@ def test_release_index_manifest_and_zip_archive_roundtrip(tmp_path: Path) -> Non
     assert verify(man_path, payload) == 0
 
     out_dir = tmp_path / "releases"
-    gen_dir = archive_release(payload, out_dir, man_path, archive_name="jav-sub-windows-x64.zip")
+    gen_dir = archive_release(
+        payload, out_dir, man_path, archive_name="jav-sub-windows-x64.zip"
+    )
     assert (gen_dir / "jav-sub-windows-x64.zip").is_file()
     assert (gen_dir / "jav-sub-windows-x64.zip.sha256").is_file()
     assert (gen_dir / "jav-sub-update.zip").is_file()
@@ -112,7 +124,9 @@ def test_all_src_python_modules_parse_and_avoid_sandbox_systemexit_hooks() -> No
         assert "safe-delete hook" not in source, f"Agent trace found in {py_file}"
 
 
-def test_resolve_dropped_video_paths_expands_folders_and_filters_extensions(tmp_path: Path) -> None:
+def test_resolve_dropped_video_paths_expands_folders_and_filters_extensions(
+    tmp_path: Path,
+) -> None:
     from web.security import resolve_dropped_video_paths
 
     sub = tmp_path / "batch"
@@ -166,7 +180,11 @@ def test_cli_cmd_propagates_nonzero_exit_code_and_bootstrap_doctor_and_gui_failu
     monkeypatch.setattr(bootstrap, "FROZEN", True)
     monkeypatch.setattr(bootstrap, "environment_is_current", lambda _base: True)
     monkeypatch.setattr(bootstrap, "_attach_parent_console_if_needed", lambda: False)
-    monkeypatch.setattr(bootstrap, "_ensure_interactive_console", lambda: console_calls.append(True) or True)
+    monkeypatch.setattr(
+        bootstrap,
+        "_ensure_interactive_console",
+        lambda: console_calls.append(True) or True,
+    )
     monkeypatch.setattr(bootstrap, "_release_allocated_console", lambda: None)
     monkeypatch.setattr(bootstrap.subprocess, "call", lambda *_a, **_kw: 23)
     assert bootstrap.main(["--yes"]) == 23
@@ -179,13 +197,19 @@ def test_cli_cmd_propagates_nonzero_exit_code_and_bootstrap_doctor_and_gui_failu
         app_dir = tmp_path / "cmd_test"
         scripts = app_dir / ".venv" / "Scripts"
         scripts.mkdir(parents=True)
-        shutil.copy2(REPO_ROOT / "packaging" / "jav-sub-cli.cmd", app_dir / "jav-sub-cli.cmd")
+        shutil.copy2(
+            REPO_ROOT / "packaging" / "jav-sub-cli.cmd", app_dir / "jav-sub-cli.cmd"
+        )
         shutil.copy2(sys.executable, scripts / "python.exe")
         pyvenv_cfg = Path(sys.executable).resolve().parent.parent / "pyvenv.cfg"
         if pyvenv_cfg.is_file():
             shutil.copy2(pyvenv_cfg, app_dir / ".venv" / "pyvenv.cfg")
-        (app_dir / "launcher.py").write_text("import sys; sys.exit(7)\n", encoding="utf-8")
-        (app_dir / "bootstrap.py").write_text("import sys; sys.exit(2)\n", encoding="utf-8")
+        (app_dir / "launcher.py").write_text(
+            "import sys; sys.exit(7)\n", encoding="utf-8"
+        )
+        (app_dir / "bootstrap.py").write_text(
+            "import sys; sys.exit(2)\n", encoding="utf-8"
+        )
 
         r_venv = subprocess.run(
             ["cmd", "/c", str(app_dir / "jav-sub-cli.cmd"), "config"],
@@ -215,7 +239,9 @@ def test_cli_cmd_propagates_nonzero_exit_code_and_bootstrap_doctor_and_gui_failu
         assert r_boot.returncode == 2
 
 
-def test_bootstrap_no_window_passthrough_and_detached_console_guard(monkeypatch, tmp_path: Path) -> None:
+def test_bootstrap_no_window_passthrough_and_detached_console_guard(
+    monkeypatch, tmp_path: Path
+) -> None:
     import io
     import os
     import subprocess
@@ -237,7 +263,11 @@ def test_bootstrap_no_window_passthrough_and_detached_console_guard(monkeypatch,
     monkeypatch.setattr(bootstrap, "_attach_parent_console_if_needed", lambda: False)
 
     console_allocs: list[bool] = []
-    monkeypatch.setattr(bootstrap, "_ensure_interactive_console", lambda: console_allocs.append(True) or True)
+    monkeypatch.setattr(
+        bootstrap,
+        "_ensure_interactive_console",
+        lambda: console_allocs.append(True) or True,
+    )
     monkeypatch.setattr(bootstrap, "_release_allocated_console", lambda: None)
 
     recorded: list[tuple[list[str], dict[str, object]]] = []
@@ -273,7 +303,9 @@ def test_bootstrap_no_window_passthrough_and_detached_console_guard(monkeypatch,
                 return bad_fd
 
         fake_ctypes = types.SimpleNamespace(
-            windll=types.SimpleNamespace(kernel32=types.SimpleNamespace(GetConsoleWindow=lambda: 0))
+            windll=types.SimpleNamespace(
+                kernel32=types.SimpleNamespace(GetConsoleWindow=lambda: 0)
+            )
         )
         try:
             monkeypatch.setattr(bootstrap, "ctypes", fake_ctypes)
@@ -286,11 +318,15 @@ def test_bootstrap_no_window_passthrough_and_detached_console_guard(monkeypatch,
             assert kw["stdin"] == subprocess.DEVNULL
             assert kw["stdout"] == subprocess.DEVNULL
             assert kw["stderr"] is real_file
-            assert kw.get("creationflags") == getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            assert kw.get("creationflags") == getattr(
+                subprocess, "CREATE_NO_WINDOW", 0x08000000
+            )
 
             # When a real console window exists, CONOUT$ is forwarded normally without CREATE_NO_WINDOW.
             fake_ctypes_visible = types.SimpleNamespace(
-                windll=types.SimpleNamespace(kernel32=types.SimpleNamespace(GetConsoleWindow=lambda: 12345))
+                windll=types.SimpleNamespace(
+                    kernel32=types.SimpleNamespace(GetConsoleWindow=lambda: 12345)
+                )
             )
             monkeypatch.setattr(bootstrap, "ctypes", fake_ctypes_visible)
             kw_vis = bootstrap._child_console_kwargs()

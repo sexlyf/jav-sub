@@ -79,7 +79,9 @@ def compute_wav_rms_envelope(
                     .astype(np.float32)
                     / 32768.0
                 )
-                rms_parts.append(np.sqrt(np.mean(framed * framed, axis=1, dtype=np.float32)))
+                rms_parts.append(
+                    np.sqrt(np.mean(framed * framed, axis=1, dtype=np.float32))
+                )
             remaining -= to_read
 
     if not rms_parts:
@@ -124,8 +126,12 @@ def analyze_wav_energy(
 ) -> WavEnergyProfile:
     """Compute RMS envelope and low-energy pause runs in a single streaming WAV pass."""
     rms, frame_s, duration_s = compute_wav_rms_envelope(wav_path, frame_ms=frame_ms)
-    runs = find_energy_pause_runs_from_rms(rms, frame_s, duration_s, min_pause_s=min_pause_s)
-    return WavEnergyProfile(pause_runs=runs, rms=rms, frame_s=frame_s, duration_s=duration_s)
+    runs = find_energy_pause_runs_from_rms(
+        rms, frame_s, duration_s, min_pause_s=min_pause_s
+    )
+    return WavEnergyProfile(
+        pause_runs=runs, rms=rms, frame_s=frame_s, duration_s=duration_s
+    )
 
 
 def _find_local_energy_valley(
@@ -196,11 +202,17 @@ def _find_local_energy_valley(
         mid_idx = i0 + (rs + re) // 2
         v_mean = float(np.mean(rms[mid_idx : min(int(rms.size), mid_idx + k)]))
         l_slice = rms[max(0, mid_idx - flank) : max(1, mid_idx)]
-        r_slice = rms[min(int(rms.size) - 1, mid_idx + k) : min(int(rms.size), mid_idx + k + flank)]
+        r_slice = rms[
+            min(int(rms.size) - 1, mid_idx + k) : min(
+                int(rms.size), mid_idx + k + flank
+            )
+        ]
         l_mean = float(np.mean(l_slice)) if l_slice.size > 0 else ref_p75
         r_mean = float(np.mean(r_slice)) if r_slice.size > 0 else ref_p75
         # Noticeably quieter than both shoulders (or deep dip inside a longer quiet stretch).
-        if (v_mean <= l_mean * 0.85 and v_mean <= r_mean * 0.85) or v_mean <= ref_p75 * 0.50:
+        if (
+            v_mean <= l_mean * 0.85 and v_mean <= r_mean * 0.85
+        ) or v_mean <= ref_p75 * 0.50:
             return _run_midpoint_s(rs, re)
 
     return _run_midpoint_s(runs[-1][0], runs[-1][1])
@@ -316,7 +328,11 @@ def plan_wav_chunk_specs(
             actual_frames = actual_bytes // frame_bytes
             if actual_frames <= 0:
                 continue
-            ck = cut_kinds[idx] if (cut_kinds is not None and idx < len(cut_kinds)) else "pause"
+            ck = (
+                cut_kinds[idx]
+                if (cut_kinds is not None and idx < len(cut_kinds))
+                else "pause"
+            )
             specs.append(
                 AudioChunkSpec(
                     index=idx,
@@ -360,8 +376,12 @@ def plan_seam_window_spec(
                 total_frames = wf.getnframes()
                 if rate <= 0:
                     return None
-                l_avail = max(0, min(left.end_frame, total_frames) - max(0, left.start_frame))
-                r_avail = max(0, min(right.end_frame, total_frames) - max(0, right.start_frame))
+                l_avail = max(
+                    0, min(left.end_frame, total_frames) - max(0, left.start_frame)
+                )
+                r_avail = max(
+                    0, min(right.end_frame, total_frames) - max(0, right.start_frame)
+                )
                 l_take = min(l_avail, max(0, int(round(left_tail_s * rate))))
                 r_take = min(r_avail, max(0, int(round(right_head_s * rate))))
                 if l_take <= 0 or r_take <= 0:
@@ -370,7 +390,7 @@ def plan_seam_window_spec(
                 win_end_frame = right.start_frame + r_take
                 wf.setpos(win_start_frame)
                 pcm = wf.readframes(win_end_frame - win_start_frame)
-        except (OSError, wave.Error):
+        except OSError, wave.Error:
             return None
         if not pcm:
             return None
@@ -427,7 +447,10 @@ def slice_seam_window_wav(
     if not left_wav.is_file() or not right_wav.is_file():
         return None
     try:
-        with wave.open(str(left_wav), "rb") as lw, wave.open(str(right_wav), "rb") as rw:
+        with (
+            wave.open(str(left_wav), "rb") as lw,
+            wave.open(str(right_wav), "rb") as rw,
+        ):
             rate = lw.getframerate()
             channels = lw.getnchannels()
             sampwidth = lw.getsampwidth()
@@ -448,7 +471,7 @@ def slice_seam_window_wav(
             l_bytes = lw.readframes(l_take)
             rw.setpos(0)
             r_bytes = rw.readframes(r_take)
-    except (OSError, wave.Error):
+    except OSError, wave.Error:
         return None
 
     pcm = l_bytes + r_bytes

@@ -47,8 +47,14 @@ _NTSTATUS_NAMES: dict[int, tuple[str, str]] = {
     0xC0000005: ("STATUS_ACCESS_VIOLATION", "原生库发生内存访问越界"),
     0xC000001D: ("STATUS_ILLEGAL_INSTRUCTION", "CPU 不支持所需指令集（如 AVX2）"),
     0xC000007B: ("STATUS_INVALID_IMAGE_FORMAT", "32/64 位 DLL 架构不匹配"),
-    0xC0000135: ("STATUS_DLL_NOT_FOUND", "缺少必要的运行时 DLL（如 CUDA 或 VC++ 运行库）"),
-    0xC0000142: ("STATUS_DLL_INIT_FAILED", "DLL 初始化失败（常见于显卡驱动异常或桌面会话受限）"),
+    0xC0000135: (
+        "STATUS_DLL_NOT_FOUND",
+        "缺少必要的运行时 DLL（如 CUDA 或 VC++ 运行库）",
+    ),
+    0xC0000142: (
+        "STATUS_DLL_INIT_FAILED",
+        "DLL 初始化失败（常见于显卡驱动异常或桌面会话受限）",
+    ),
     0xC0000409: ("STATUS_STACK_BUFFER_OVERRUN", "原生库触发栈保护中止"),
 }
 
@@ -124,17 +130,25 @@ def classify_job_error(exc: BaseException) -> tuple[str, str]:
     if isinstance(exc, httpx.HTTPStatusError):
         status = exc.response.status_code
         if status in (401, 403):
-            return ("API_AUTH_ERROR", f"API 鉴权失败（HTTP {status}），请检查 API Key 是否有效。")
+            return (
+                "API_AUTH_ERROR",
+                f"API 鉴权失败（HTTP {status}），请检查 API Key 是否有效。",
+            )
         if status == 404:
             return (
                 "API_ENDPOINT_NOT_FOUND",
                 "API 返回 HTTP 404，请检查 Base URL、模型名称及该服务是否支持 /chat/completions 接口。",
             )
         if status == 429:
-            return ("API_RATE_LIMITED", "API 触发限流（HTTP 429），请调低并发请求数或稍后重试。")
+            return (
+                "API_RATE_LIMITED",
+                "API 触发限流（HTTP 429），请调低并发请求数或稍后重试。",
+            )
         return ("API_HTTP_ERROR", f"API 请求失败（HTTP {status}）：{raw[:200]}")
 
-    if isinstance(exc, (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError)):
+    if isinstance(
+        exc, (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError)
+    ):
         return (
             "NETWORK_ERROR",
             f"网络连接超时或失败，请检查网络与代理设置：{raw[:200]}",

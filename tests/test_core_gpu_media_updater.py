@@ -28,10 +28,16 @@ from core.updater import (
 
 def test_fatal_cuda_error_catches_ggml_and_llama_native_failures() -> None:
     assert is_fatal_cuda_error(FatalCudaError("no gpu"))
-    assert is_fatal_cuda_error(RuntimeError("Whisper encoder CUDA graph compute failed (status=-2)"))
-    assert is_fatal_cuda_error(RuntimeError("llama_process(step) failed at pos=128 (rc=1)"))
+    assert is_fatal_cuda_error(
+        RuntimeError("Whisper encoder CUDA graph compute failed (status=-2)")
+    )
+    assert is_fatal_cuda_error(
+        RuntimeError("llama_process(step) failed at pos=128 (rc=1)")
+    )
     assert is_fatal_cuda_error(RuntimeError("llama_get_logits_ith(-1) returned NULL"))
-    assert is_fatal_cuda_error(RuntimeError("CUDA out of memory creating llama_context"))
+    assert is_fatal_cuda_error(
+        RuntimeError("CUDA out of memory creating llama_context")
+    )
     assert not is_fatal_cuda_error(ValueError("ordinary json parse error"))
 
 
@@ -67,12 +73,20 @@ def test_semver_and_update_path_safety() -> None:
     assert parse_strict_semver("v1.2.3") == (1, 2, 3)
     assert parse_strict_semver("1.2.3-rc1") is None
     assert validate_safe_relpath("src/web/app.py") == "src/web/app.py"
-    for bad in ("../outside.py", "config/config.json", "models/x.gguf", "CON.txt", "C:/abs.py"):
+    for bad in (
+        "../outside.py",
+        "config/config.json",
+        "models/x.gguf",
+        "CON.txt",
+        "C:/abs.py",
+    ):
         with pytest.raises(ValueError):
             validate_safe_relpath(bad)
 
 
-def test_bootstrap_dependency_fingerprint_ignores_project_version_bump(tmp_path: Path) -> None:
+def test_bootstrap_dependency_fingerprint_ignores_project_version_bump(
+    tmp_path: Path,
+) -> None:
     def _write_pair(root: Path, ver: str) -> None:
         root.mkdir(parents=True, exist_ok=True)
         (root / "pyproject.toml").write_text(
@@ -89,7 +103,9 @@ def test_bootstrap_dependency_fingerprint_ignores_project_version_bump(tmp_path:
     r2 = tmp_path / "v2"
     _write_pair(r1, "1.0.2")
     _write_pair(r2, "1.1.0")
-    assert bootstrap.compute_dependency_fingerprint(r1) == bootstrap.compute_dependency_fingerprint(r2)
+    assert bootstrap.compute_dependency_fingerprint(
+        r1
+    ) == bootstrap.compute_dependency_fingerprint(r2)
 
 
 def test_staged_update_manifest_reverification_and_overlay(tmp_path: Path) -> None:
@@ -98,9 +114,13 @@ def test_staged_update_manifest_reverification_and_overlay(tmp_path: Path) -> No
     (install_root / "jav-sub.exe").write_bytes(b"old-exe")
     (install_root / "launcher.py").write_text("# old\n", encoding="utf-8")
     (install_root / "src" / "obsolete").mkdir(parents=True)
-    (install_root / "src" / "obsolete" / "dead.py").write_text("x = 1\n", encoding="utf-8")
+    (install_root / "src" / "obsolete" / "dead.py").write_text(
+        "x = 1\n", encoding="utf-8"
+    )
     (install_root / "config").mkdir()
-    (install_root / "config" / "config.json").write_text('{"API_KEY":"keep-me"}', encoding="utf-8")
+    (install_root / "config" / "config.json").write_text(
+        '{"API_KEY":"keep-me"}', encoding="utf-8"
+    )
 
     payload_files: dict[str, bytes] = {
         "jav-sub.exe": b"new-exe-v110",
@@ -110,7 +130,10 @@ def test_staged_update_manifest_reverification_and_overlay(tmp_path: Path) -> No
         "src/core/paths.py": b"# paths\n",
     }
     index_bytes = json.dumps(
-        {"schema": RELEASE_INDEX_SCHEMA, "files": sorted([*payload_files.keys(), RELEASE_INDEX_NAME])},
+        {
+            "schema": RELEASE_INDEX_SCHEMA,
+            "files": sorted([*payload_files.keys(), RELEASE_INDEX_NAME]),
+        },
         indent=2,
     ).encode("utf-8")
     payload_files[RELEASE_INDEX_NAME] = index_bytes
@@ -160,13 +183,17 @@ def test_staged_update_manifest_reverification_and_overlay(tmp_path: Path) -> No
     assert outcome == "applied"
     assert (install_root / "jav-sub.exe").read_bytes() == b"new-exe-v110"
     assert not (install_root / "src" / "obsolete" / "dead.py").exists()
-    assert (install_root / "config" / "config.json").read_text(encoding="utf-8") == '{"API_KEY":"keep-me"}'
+    assert (install_root / "config" / "config.json").read_text(
+        encoding="utf-8"
+    ) == '{"API_KEY":"keep-me"}'
     assert any(install_root.glob("jav-sub.exe.old*"))
     bootstrap.cleanup_old_exe_backups(install_root)
     assert not any(install_root.glob("jav-sub.exe.old*"))
 
 
-def test_bootstrap_help_succeeds_under_cp1252_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_bootstrap_help_succeeds_under_cp1252_stdout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import io
     import sys
 
@@ -188,7 +215,11 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     import httpx
 
     from asr.cache import compute_asr_signature
-    from asr.moss_spec import DEFAULT_ASR_MMPROJ_FILE, DEFAULT_ASR_MODEL_FILE, DEFAULT_ASR_MODEL_REPO
+    from asr.moss_spec import (
+        DEFAULT_ASR_MMPROJ_FILE,
+        DEFAULT_ASR_MODEL_FILE,
+        DEFAULT_ASR_MODEL_REPO,
+    )
     from core import model_updater as mu_mod
     from core.hub import repo_dir_slug
     from core.settings import SettingsManager
@@ -207,7 +238,12 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     rev_bad = "c" * 40
     bad_m = b"incompatible-moss-decoder-v4"
 
-    state_box: dict[str, object] = {"remote_rev": rev_hf, "remote_m": hf_m, "remote_p": hf_p, "downloads": []}
+    state_box: dict[str, object] = {
+        "remote_rev": rev_hf,
+        "remote_m": hf_m,
+        "remote_p": hf_p,
+        "downloads": [],
+    }
 
     def _mock_handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -220,8 +256,16 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
                 json={
                     "sha": state_box["remote_rev"],
                     "siblings": [
-                        {"rfilename": DEFAULT_ASR_MODEL_FILE, "size": len(rm), "lfs": {"oid": sha(rm), "size": len(rm)}},
-                        {"rfilename": DEFAULT_ASR_MMPROJ_FILE, "size": len(rp), "lfs": {"oid": sha(rp), "size": len(rp)}},
+                        {
+                            "rfilename": DEFAULT_ASR_MODEL_FILE,
+                            "size": len(rm),
+                            "lfs": {"oid": sha(rm), "size": len(rm)},
+                        },
+                        {
+                            "rfilename": DEFAULT_ASR_MMPROJ_FILE,
+                            "size": len(rp),
+                            "lfs": {"oid": sha(rp), "size": len(rp)},
+                        },
                     ],
                 },
             )
@@ -260,7 +304,9 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
         source="bundled",
     )
     monkeypatch.setattr(mu_mod, "get_bundled_asr_spec", lambda: bundled_spec)
-    monkeypatch.setattr(mu_mod, "ensure_llama_runtime", lambda *_a, **_kw: tmp_path / "rt")
+    monkeypatch.setattr(
+        mu_mod, "ensure_llama_runtime", lambda *_a, **_kw: tmp_path / "rt"
+    )
 
     ws = WorkspacePaths(tmp_path / "model_ws")
     ws.ensure_runtime_dirs()
@@ -290,7 +336,10 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     st_empty_check = empty_mgr.check_hf_latest()
     assert st_empty_check["can_update"] is True
     st_empty_refresh = empty_mgr.status(refresh=True, allow_compute_hash=True)
-    assert st_empty_refresh["can_update"] is True and st_empty_refresh["target_revision"] == rev_hf
+    assert (
+        st_empty_refresh["can_update"] is True
+        and st_empty_refresh["target_revision"] == rev_hf
+    )
 
     # Malformed non-hex40 commit sha from an untrusted mirror must be rejected.
     state_box["remote_rev"] = "../../escape"
@@ -316,7 +365,9 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     old_pair = mu_mod.inspect_local_asr_pair(ws, settings.current())
     assert old_pair is not None
     old_sig = compute_asr_signature(
-        settings.current(), model_sha256=old_pair.model_sha256, mmproj_sha256=old_pair.mmproj_sha256
+        settings.current(),
+        model_sha256=old_pair.model_sha256,
+        mmproj_sha256=old_pair.mmproj_sha256,
     )
 
     # Dismissing hides sidebar notice for this exact hash pair.
@@ -339,7 +390,9 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     assert bun_pair.model_sha256 == sha(bun_m)
     assert bun_pair.mmproj_sha256 == sha(bun_p)
     bun_sig = compute_asr_signature(
-        settings.current(), model_sha256=bun_pair.model_sha256, mmproj_sha256=bun_pair.mmproj_sha256
+        settings.current(),
+        model_sha256=bun_pair.model_sha256,
+        mmproj_sha256=bun_pair.mmproj_sha256,
     )
     assert bun_sig != old_sig
 
@@ -360,7 +413,9 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     assert len(downloads) == 1
     assert downloads[0].endswith(DEFAULT_ASR_MODEL_FILE)
     assert len(trial_calls) == 1
-    assert len(evict_calls) == 1  # Idle resident ASR worker must be evicted before GPU trial-load.
+    assert (
+        len(evict_calls) == 1
+    )  # Idle resident ASR worker must be evicted before GPU trial-load.
 
     # Simulate app restart: fresh manager must stay up_to_date without prompting to switch back to bundled A.
     mgr_restarted = mu_mod.AsrModelUpdateManager(
@@ -404,10 +459,16 @@ def test_asr_model_updater_paired_manifest_opt_in_dismiss_and_hf_precedence(
     assert st_custom["show_sidebar_notice"] is False
 
 
-def test_asr_model_background_hf_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_asr_model_background_hf_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import time
 
-    from asr.moss_spec import DEFAULT_ASR_MMPROJ_FILE, DEFAULT_ASR_MODEL_FILE, DEFAULT_ASR_MODEL_REPO
+    from asr.moss_spec import (
+        DEFAULT_ASR_MMPROJ_FILE,
+        DEFAULT_ASR_MODEL_FILE,
+        DEFAULT_ASR_MODEL_REPO,
+    )
     from core import model_updater as mu_mod
     from core.hub import repo_dir_slug
     from core.settings import SettingsManager
@@ -529,7 +590,10 @@ def test_asr_model_background_hf_check(tmp_path: Path, monkeypatch: pytest.Monke
     assert st_bg_again["dismissed"] is True
     assert st_bg_again["show_sidebar_notice"] is False
     assert st_bg_again["can_update"] is True
-    assert mgr.status(refresh=True, allow_compute_hash=True)["show_sidebar_notice"] is False
+    assert (
+        mgr.status(refresh=True, allow_compute_hash=True)["show_sidebar_notice"]
+        is False
+    )
 
     st_manual = mgr.check_hf_latest()
     assert st_manual["update_available"] is True
@@ -579,13 +643,18 @@ def _make_mock_release_fixture(
     files: dict[str, bytes] = {
         "jav-sub.exe": f"exe-{version}".encode("utf-8"),
         "launcher.py": f"# launcher {version}\n".encode("utf-8"),
-        "pyproject.toml": f'[project]\nname = "jav-sub"\nversion = "{version}"\n'.encode("utf-8"),
+        "pyproject.toml": f'[project]\nname = "jav-sub"\nversion = "{version}"\n'.encode(
+            "utf-8"
+        ),
         "uv.lock": b"version = 1\n",
         "src/core/paths.py": f"# paths {version}\n".encode("utf-8"),
         "bin/ffmpeg.exe": bin_bytes,
     }
     files[RELEASE_INDEX_NAME] = json.dumps(
-        {"schema": RELEASE_INDEX_SCHEMA, "files": sorted([*files.keys(), RELEASE_INDEX_NAME])}
+        {
+            "schema": RELEASE_INDEX_SCHEMA,
+            "files": sorted([*files.keys(), RELEASE_INDEX_NAME]),
+        }
     ).encode("utf-8")
 
     manifest_bytes = json.dumps(
@@ -622,7 +691,9 @@ def _make_mock_release_fixture(
         else {k: v for k, v in files.items() if not k.startswith("bin/")}
     )
     light_zip = _zip_dict(light_map)
-    light_sha = ("0" * 64) if corrupt_light_sha else hashlib.sha256(light_zip).hexdigest()
+    light_sha = (
+        ("0" * 64) if corrupt_light_sha else hashlib.sha256(light_zip).hexdigest()
+    )
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -673,7 +744,11 @@ def _make_mock_release_fixture(
     routes: dict[str, tuple[int, str, bytes]] = {
         "/latest": (200, "application/json", rel_json),
         f"/{UPDATE_ARCHIVE_NAME}": (200, "application/zip", full_zip),
-        f"/{UPDATE_SHA256_NAME}": (200, "text/plain", f"{full_sha}  {UPDATE_ARCHIVE_NAME}\n".encode("ascii")),
+        f"/{UPDATE_SHA256_NAME}": (
+            200,
+            "text/plain",
+            f"{full_sha}  {UPDATE_ARCHIVE_NAME}\n".encode("ascii"),
+        ),
         f"/{UPDATE_LIGHT_ARCHIVE_NAME}": (
             light_status,
             "application/zip" if light_status == 200 else "text/plain",
@@ -711,10 +786,14 @@ def _make_mock_release_fixture(
     return (srv, f"{base}/latest", requested)
 
 
-def _seed_install(root: Path, *, bin_bytes: bytes | None = b"ffmpeg-v1-shared-dll") -> WorkspacePaths:
+def _seed_install(
+    root: Path, *, bin_bytes: bytes | None = b"ffmpeg-v1-shared-dll"
+) -> WorkspacePaths:
     ws = WorkspacePaths(root)
     ws.ensure_runtime_dirs()
-    (ws.root / "pyproject.toml").write_text('[project]\nname = "jav-sub"\nversion = "1.1.0"\n', encoding="utf-8")
+    (ws.root / "pyproject.toml").write_text(
+        '[project]\nname = "jav-sub"\nversion = "1.1.0"\n', encoding="utf-8"
+    )
     (ws.root / "jav-sub.exe").write_bytes(b"exe-1.1.0")
     (ws.root / "launcher.py").write_text("# old\n", encoding="utf-8")
     (ws.root / "src" / "core").mkdir(parents=True, exist_ok=True)
@@ -731,7 +810,11 @@ def test_lightweight_update_web_and_cli_paths_and_fallbacks(
 ) -> None:
     import time
 
-    from core.updater import UPDATE_ARCHIVE_NAME, UPDATE_LIGHT_ARCHIVE_NAME, UpdateManager
+    from core.updater import (
+        UPDATE_ARCHIVE_NAME,
+        UPDATE_LIGHT_ARCHIVE_NAME,
+        UpdateManager,
+    )
 
     def _run_web_upgrade(ws: WorkspacePaths, api_url: str) -> dict[str, Any]:
         mgr = UpdateManager(paths=ws, release_api_url=api_url)
@@ -757,7 +840,9 @@ def test_lightweight_update_web_and_cli_paths_and_fallbacks(
         assert f"/{UPDATE_ARCHIVE_NAME}" not in reqs
         assert bootstrap.apply_pending_update_if_present(ws.root) == "applied"
         assert (ws.root / "bin" / "ffmpeg.exe").read_bytes() == b"ffmpeg-v1-shared-dll"
-        assert (ws.root / "src" / "core" / "paths.py").read_text(encoding="utf-8") == "# paths 1.2.0\n"
+        assert (ws.root / "src" / "core" / "paths.py").read_text(
+            encoding="utf-8"
+        ) == "# paths 1.2.0\n"
         assert (ws.root / "jav-sub.exe").read_bytes() == b"exe-1.2.0"
         assert not (ws.root / "src" / "dead.py").exists()
     finally:
@@ -821,7 +906,9 @@ def test_lightweight_update_web_and_cli_paths_and_fallbacks(
         assert f"/{UPDATE_LIGHT_ARCHIVE_NAME}" in reqs
         assert f"/{UPDATE_ARCHIVE_NAME}" not in reqs
         assert (ws.root / "bin" / "ffmpeg.exe").read_bytes() == b"ffmpeg-v1-shared-dll"
-        assert (ws.root / "src" / "core" / "paths.py").read_text(encoding="utf-8") == "# paths 1.2.0\n"
+        assert (ws.root / "src" / "core" / "paths.py").read_text(
+            encoding="utf-8"
+        ) == "# paths 1.2.0\n"
     finally:
         srv.shutdown()
 
@@ -867,7 +954,11 @@ def test_lightweight_update_web_and_cli_paths_and_fallbacks(
         tripped = {"done": False}
 
         def _flaky_write(path: Path, data: bytes) -> None:
-            if path.name == "uv.lock" and path.parent == ws.root and not tripped["done"]:
+            if (
+                path.name == "uv.lock"
+                and path.parent == ws.root
+                and not tripped["done"]
+            ):
                 tripped["done"] = True
                 raise PermissionError("simulated lock on uv.lock")
             real_write(path, data)
@@ -911,7 +1002,9 @@ def test_lightweight_update_web_and_cli_paths_and_fallbacks(
             lambda u, **kw: b"" if u.endswith(".sha256") else orig_get(u, **kw),
         )
         ws = _seed_install(tmp_path / "c_empty_sha")
-        monkeypatch.setattr(bootstrap, "GITHUB_LATEST_RELEASE_URL", f"{base_url}/latest")
+        monkeypatch.setattr(
+            bootstrap, "GITHUB_LATEST_RELEASE_URL", f"{base_url}/latest"
+        )
         with pytest.raises(RuntimeError, match=r"\.sha256"):
             bootstrap.run_cli_online_update(ws.root, yes=True)
     finally:
@@ -924,7 +1017,11 @@ def test_asr_model_updater_check_race_does_not_clobber_update_or_newer_check(
     import threading
     import time
 
-    from asr.moss_spec import DEFAULT_ASR_MMPROJ_FILE, DEFAULT_ASR_MODEL_FILE, DEFAULT_ASR_MODEL_REPO
+    from asr.moss_spec import (
+        DEFAULT_ASR_MMPROJ_FILE,
+        DEFAULT_ASR_MODEL_FILE,
+        DEFAULT_ASR_MODEL_REPO,
+    )
     from core import model_updater as mu_mod
     from core.settings import SettingsManager
 
@@ -1019,22 +1116,38 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
     import httpx
 
     from core import updater as upd_mod
-    from core.hub import PINNED_LLAMACPP_ABI_TAG, PINNED_LLAMACPP_VERSION, format_network_error
+    from core.hub import (
+        PINNED_LLAMACPP_ABI_TAG,
+        PINNED_LLAMACPP_VERSION,
+        format_network_error,
+    )
 
     assert (PINNED_LLAMACPP_VERSION, PINNED_LLAMACPP_ABI_TAG) == ("v1.1.1", "b12977")
 
     ws = WorkspacePaths(tmp_path / "upd_rl_ws")
     ws.ensure_runtime_dirs()
-    (ws.root / "pyproject.toml").write_text('[project]\nname = "jav-sub"\nversion = "1.1.4"\n', encoding="utf-8")
+    (ws.root / "pyproject.toml").write_text(
+        '[project]\nname = "jav-sub"\nversion = "1.1.4"\n', encoding="utf-8"
+    )
 
     api_url = "https://api.github.com/repos/jaykwok/jav-sub/releases/latest"
     latest_page = "https://github.com/jaykwok/jav-sub/releases/latest"
-    scenario: dict[str, Any] = {"api_status": 403, "api_headers": {"x-ratelimit-remaining": "0"}, "api_body": "rate limit exceeded", "redirect_to": "https://github.com/jaykwok/jav-sub/releases/tag/v1.1.5", "page_hits": 0}
+    scenario: dict[str, Any] = {
+        "api_status": 403,
+        "api_headers": {"x-ratelimit-remaining": "0"},
+        "api_body": "rate limit exceeded",
+        "redirect_to": "https://github.com/jaykwok/jav-sub/releases/tag/v1.1.5",
+        "page_hits": 0,
+    }
 
     def _handler(req: httpx.Request) -> httpx.Response:
         url = str(req.url)
         if url == api_url:
-            return httpx.Response(scenario["api_status"], headers=scenario["api_headers"], text=scenario["api_body"])
+            return httpx.Response(
+                scenario["api_status"],
+                headers=scenario["api_headers"],
+                text=scenario["api_body"],
+            )
         if url == latest_page:
             scenario["page_hits"] += 1
             return httpx.Response(302, headers={"location": scenario["redirect_to"]})
@@ -1044,8 +1157,16 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
 
     transport = httpx.MockTransport(_handler)
     orig_client = httpx.Client
-    monkeypatch.setattr(upd_mod.httpx, "Client", lambda **kw: orig_client(transport=transport, follow_redirects=kw.get("follow_redirects", True)))
-    mgr = upd_mod.UpdateManager(ws, release_api_url=api_url, release_latest_page_url=latest_page)
+    monkeypatch.setattr(
+        upd_mod.httpx,
+        "Client",
+        lambda **kw: orig_client(
+            transport=transport, follow_redirects=kw.get("follow_redirects", True)
+        ),
+    )
+    mgr = upd_mod.UpdateManager(
+        ws, release_api_url=api_url, release_latest_page_url=latest_page
+    )
 
     # 1. Rate-limited 403 falls back to releases/latest redirect and pins all fixed download assets to v1.1.5.
     st = mgr.check_for_updates()
@@ -1054,19 +1175,33 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
     assert st["latest_version"] == "1.1.5"
     assert st["error_detail"] == ""
     assert st["html_url"] == "https://github.com/jaykwok/jav-sub/releases/tag/v1.1.5"
-    assert st["download_url"].endswith("/releases/download/v1.1.5/jav-sub-windows-x64.zip")
-    assert st["light_download_url"].endswith("/releases/download/v1.1.5/jav-sub-update.zip")
-    assert st["manifest_url"].endswith("/releases/download/v1.1.5/release-manifest.json")
+    assert st["download_url"].endswith(
+        "/releases/download/v1.1.5/jav-sub-windows-x64.zip"
+    )
+    assert st["light_download_url"].endswith(
+        "/releases/download/v1.1.5/jav-sub-update.zip"
+    )
+    assert st["manifest_url"].endswith(
+        "/releases/download/v1.1.5/release-manifest.json"
+    )
     assert scenario["page_hits"] == 1
 
     # 2. HTTP 429 also uses redirect fallback.
-    scenario["api_status"], scenario["api_headers"], scenario["api_body"] = 429, {}, "too many requests"
+    scenario["api_status"], scenario["api_headers"], scenario["api_body"] = (
+        429,
+        {},
+        "too many requests",
+    )
     st429 = mgr.check_for_updates()
     assert st429["state"] == "available" and scenario["page_hits"] == 2
 
     # 3. Redirect outside this repository is rejected cleanly with friendly Chinese message + releases link + detail.
     mgr._state["html_url"] = ""
-    scenario["api_status"], scenario["api_headers"], scenario["api_body"] = 403, {"retry-after": "60"}, "rate limit"
+    scenario["api_status"], scenario["api_headers"], scenario["api_body"] = (
+        403,
+        {"retry-after": "60"},
+        "rate limit",
+    )
     scenario["redirect_to"] = "https://github.com/other/repo/releases/tag/v9.9.9"
     st_bad = mgr.check_for_updates()
     assert st_bad["state"] == "error"
@@ -1077,15 +1212,23 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
 
     # 4. Plain 403 (no rate-limit header/body) does NOT attempt redirect fallback.
     hits_before = scenario["page_hits"]
-    scenario["api_status"], scenario["api_headers"], scenario["api_body"] = 403, {}, "forbidden by proxy"
+    scenario["api_status"], scenario["api_headers"], scenario["api_body"] = (
+        403,
+        {},
+        "forbidden by proxy",
+    )
     st_plain = mgr.check_for_updates()
     assert scenario["page_hits"] == hits_before
     assert st_plain["state"] == "error" and "拒绝访问" in st_plain["message"]
     assert st_plain["error_detail"]
 
     # 5. Friendly timeout & proxy formatting.
-    msg_to, det_to = format_network_error(httpx.ReadTimeout("timed out"), action="检查模型更新")
-    msg_px, det_px = format_network_error(httpx.ProxyError("proxy refused"), action="检查更新")
+    msg_to, det_to = format_network_error(
+        httpx.ReadTimeout("timed out"), action="检查模型更新"
+    )
+    msg_px, det_px = format_network_error(
+        httpx.ProxyError("proxy refused"), action="检查更新"
+    )
     assert "超时" in msg_to and "ReadTimeout" in det_to
     assert "代理" in msg_px and "ProxyError" in det_px
 
@@ -1100,7 +1243,15 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
     st_db = JobStore(cli_ws.web_db_path)
     try:
         st_db.submit_batch(
-            [NewJobRequest(video_path=vid, output_dir="", mode="ja_only", target_lang="简体中文", backend="llamacpp")],
+            [
+                NewJobRequest(
+                    video_path=vid,
+                    output_dir="",
+                    mode="ja_only",
+                    target_lang="简体中文",
+                    backend="llamacpp",
+                )
+            ],
             paused=True,
         )
     finally:
@@ -1115,18 +1266,45 @@ def test_multitrack_audio_selection_prefers_japanese_main_track_and_maps_ffmpeg(
     import wave
 
     from core import media as media_mod
-    from core.media import AudioStreamInfo, extract_audio_16k_wav, probe_media_info, select_preferred_japanese_audio_stream
+    from core.media import (
+        AudioStreamInfo,
+        extract_audio_16k_wav,
+        probe_media_info,
+        select_preferred_japanese_audio_stream,
+    )
 
-    s_eng = AudioStreamInfo(stream_index=1, audio_ordinal=0, language="eng", title="English Dub", is_default=True)
-    s_jpn_comm = AudioStreamInfo(stream_index=2, audio_ordinal=1, language="jpn", title="Director Commentary", is_comment=True)
-    s_jpn_main = AudioStreamInfo(stream_index=3, audio_ordinal=2, language="jpn", title="Japanese 2.0", is_default=False)
+    s_eng = AudioStreamInfo(
+        stream_index=1,
+        audio_ordinal=0,
+        language="eng",
+        title="English Dub",
+        is_default=True,
+    )
+    s_jpn_comm = AudioStreamInfo(
+        stream_index=2,
+        audio_ordinal=1,
+        language="jpn",
+        title="Director Commentary",
+        is_comment=True,
+    )
+    s_jpn_main = AudioStreamInfo(
+        stream_index=3,
+        audio_ordinal=2,
+        language="jpn",
+        title="Japanese 2.0",
+        is_default=False,
+    )
 
     picked = select_preferred_japanese_audio_stream([s_eng, s_jpn_comm, s_jpn_main])
     assert picked == s_jpn_main
 
     # When no Japanese track exists, keep default non-commentary track.
-    s_unk = AudioStreamInfo(stream_index=1, audio_ordinal=0, language="und", is_default=True)
-    s_comm = AudioStreamInfo(stream_index=2, audio_ordinal=1, language="und", title="副音声")
+    s_unk = AudioStreamInfo(
+        stream_index=1, audio_ordinal=0, language="und", is_default=True
+    )
+    s_comm = AudioStreamInfo(
+        stream_index=2, audio_ordinal=1, language="und", title="副音声"
+    )
     assert select_preferred_japanese_audio_stream([s_unk, s_comm]) == s_unk
 
     # Verify probe_media_info parses ffprobe JSON and selects track #1 (jpn).
@@ -1154,11 +1332,15 @@ def test_multitrack_audio_selection_prefers_japanese_main_track_and_maps_ffmpeg(
             ],
         }
     )
-    monkeypatch.setattr(media_mod, "find_media_tool", lambda name, _p=None: Path(f"C:/bin/{name}.exe"))
+    monkeypatch.setattr(
+        media_mod, "find_media_tool", lambda name, _p=None: Path(f"C:/bin/{name}.exe")
+    )
     monkeypatch.setattr(
         media_mod,
         "run_cancellable_command",
-        lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 0, stdout=ffprobe_json, stderr=""),
+        lambda cmd, **_kw: subprocess.CompletedProcess(
+            cmd, 0, stdout=ffprobe_json, stderr=""
+        ),
     )
     info = probe_media_info(tmp_path / "sample-a.mkv")
     assert info.duration_s == pytest.approx(123.45)

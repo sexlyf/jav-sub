@@ -20,7 +20,12 @@ import httpx
 
 from core.errors import AppError, JobCancelledError
 from core.events import AppEvent, EventBus
-from core.hub import USER_AGENT, format_network_error, is_rate_limit_response, stream_download_verified
+from core.hub import (
+    USER_AGENT,
+    format_network_error,
+    is_rate_limit_response,
+    stream_download_verified,
+)
 from core.paths import (
     WorkspacePaths,
     default_paths,
@@ -33,7 +38,9 @@ from core.settings import SettingsManager
 
 logger = logging.getLogger(__name__)
 
-GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/jaykwok/jav-sub/releases/latest"
+GITHUB_LATEST_RELEASE_URL = (
+    "https://api.github.com/repos/jaykwok/jav-sub/releases/latest"
+)
 GITHUB_RELEASES_PAGE_URL = "https://github.com/jaykwok/jav-sub/releases"
 GITHUB_RELEASES_LATEST_PAGE_URL = f"{GITHUB_RELEASES_PAGE_URL}/latest"
 UPDATE_ARCHIVE_NAME = "jav-sub-windows-x64.zip"
@@ -53,7 +60,10 @@ _FORBIDDEN_TOP_DIRS = frozenset(
 )
 _WINDOWS_RESERVED_NAMES = frozenset(
     {
-        "CON", "PRN", "AUX", "NUL",
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
         *(f"COM{i}" for i in range(1, 10)),
         *(f"LPT{i}" for i in range(1, 10)),
     }
@@ -113,7 +123,10 @@ def _parse_asset_digest(asset: dict[str, Any]) -> str:
 
 
 def _validate_manifest_header(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    if not isinstance(manifest, dict) or manifest.get("schema") != RELEASE_MANIFEST_SCHEMA:
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema") != RELEASE_MANIFEST_SCHEMA
+    ):
         raise ValueError(
             f"更新清单 schema 不匹配：{manifest.get('schema') if isinstance(manifest, dict) else type(manifest).__name__!r}"
         )
@@ -201,7 +214,10 @@ def verify_staged_manifest(staged_dir: Path, manifest: dict[str, Any]) -> list[s
     if not index_path.is_file():
         raise ValueError("更新包缺少 release-files.json 文件索引")
     index_data = json.loads(index_path.read_text(encoding="utf-8"))
-    if not isinstance(index_data, dict) or index_data.get("schema") != RELEASE_INDEX_SCHEMA:
+    if (
+        not isinstance(index_data, dict)
+        or index_data.get("schema") != RELEASE_INDEX_SCHEMA
+    ):
         raise ValueError("release-files.json schema 无效")
     raw_files = index_data.get("files")
     if not isinstance(raw_files, list) or not raw_files:
@@ -259,7 +275,11 @@ class UpdateManager:
         self.release_latest_page_url = (
             release_latest_page_url.strip()
             if release_latest_page_url.strip()
-            else (GITHUB_RELEASES_LATEST_PAGE_URL if self.release_api_url == GITHUB_LATEST_RELEASE_URL else "")
+            else (
+                GITHUB_RELEASES_LATEST_PAGE_URL
+                if self.release_api_url == GITHUB_LATEST_RELEASE_URL
+                else ""
+            )
         )
         self._lock = threading.Lock()
         self._cancel_event: threading.Event | None = None
@@ -291,7 +311,9 @@ class UpdateManager:
         snap = self.settings.current()
         with self._lock:
             out = dict(self._state)
-        out["auto_check_enabled"] = not bool(snap.get("JAV_SUB_DISABLE_UPDATE_CHECK", False))
+        out["auto_check_enabled"] = not bool(
+            snap.get("JAV_SUB_DISABLE_UPDATE_CHECK", False)
+        )
         return out
 
     def start_background_check_if_enabled(self) -> None:
@@ -300,7 +322,9 @@ class UpdateManager:
             return
         if (self.paths.root / ".git").exists():
             return
-        threading.Thread(target=self._safe_bg_check, name="update-auto-check", daemon=True).start()
+        threading.Thread(
+            target=self._safe_bg_check, name="update-auto-check", daemon=True
+        ).start()
 
     def _safe_bg_check(self) -> None:
         try:
@@ -310,18 +334,28 @@ class UpdateManager:
 
     def _emit(self) -> None:
         if self.event_bus is not None:
-            self.event_bus.publish(AppEvent(kind="update", extra={"update": self.status()}))
+            self.event_bus.publish(
+                AppEvent(kind="update", extra={"update": self.status()})
+            )
 
     def _fetch_latest_via_redirect(self, client: httpx.Client) -> dict[str, Any]:
         latest_url = self.release_latest_page_url.rstrip("/")
-        if not latest_url or not latest_url.endswith("/latest") or not is_allowed_release_url(latest_url):
+        if (
+            not latest_url
+            or not latest_url.endswith("/latest")
+            or not is_allowed_release_url(latest_url)
+        ):
             raise ValueError("未配置受信任的发布页回退地址")
         releases_base = latest_url[: -len("/latest")]
         tag_prefix = f"{releases_base}/tag/"
-        resp = client.get(latest_url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
+        resp = client.get(
+            latest_url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"}
+        )
         resp.raise_for_status()
         final_clean = str(resp.url).split("?", 1)[0].split("#", 1)[0].rstrip("/")
-        if not is_allowed_release_url(final_clean) or not final_clean.startswith(tag_prefix):
+        if not is_allowed_release_url(final_clean) or not final_clean.startswith(
+            tag_prefix
+        ):
             raise ValueError(f"发布页跳转目标异常：{final_clean}")
         tag = final_clean[len(tag_prefix) :].strip()
         if not tag or "/" in tag or parse_strict_semver(tag) is None:
@@ -340,7 +374,10 @@ class UpdateManager:
             "prerelease": False,
             "body": "",
             "html_url": final_clean,
-            "assets": [{"name": n, "browser_download_url": f"{dl_base}/{n}"} for n in asset_names],
+            "assets": [
+                {"name": n, "browser_download_url": f"{dl_base}/{n}"}
+                for n in asset_names
+            ],
             "_via_redirect": True,
         }
 
@@ -365,7 +402,10 @@ class UpdateManager:
                 proxy=snap.proxy_url or None,
                 timeout=20.0,
                 follow_redirects=True,
-                headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "application/vnd.github+json",
+                },
                 trust_env=False,
             ) as client:
                 resp = client.get(self.release_api_url)
@@ -379,7 +419,11 @@ class UpdateManager:
                     resp.raise_for_status()
                     data = resp.json()
 
-            if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
+            if (
+                not isinstance(data, dict)
+                or data.get("draft")
+                or data.get("prerelease")
+            ):
                 with self._lock:
                     self._state.update(
                         state="up_to_date",
@@ -433,14 +477,20 @@ class UpdateManager:
                     latest_version=remote_ver,
                     update_available=available,
                     state="available" if available else "up_to_date",
-                    message=avail_msg if available else f"当前已是最新版本 (v{current_ver})",
+                    message=avail_msg
+                    if available
+                    else f"当前已是最新版本 (v{current_ver})",
                     error_detail="",
                     release_notes=str(data.get("body") or "").strip(),
                     html_url=str(data.get("html_url") or ""),
                     download_url=str(zip_asset.get("browser_download_url") or ""),
                     sha256_url=str(sha_asset.get("browser_download_url") or ""),
-                    light_download_url=str(light_zip_asset.get("browser_download_url") or ""),
-                    light_sha256_url=str(light_sha_asset.get("browser_download_url") or ""),
+                    light_download_url=str(
+                        light_zip_asset.get("browser_download_url") or ""
+                    ),
+                    light_sha256_url=str(
+                        light_sha_asset.get("browser_download_url") or ""
+                    ),
                     light_expected_sha256=light_digest_sha,
                     manifest_url=str(man_asset.get("browser_download_url") or ""),
                     expected_sha256=digest_sha,
@@ -468,7 +518,9 @@ class UpdateManager:
 
     def start_upgrade(self) -> dict[str, Any]:
         if (self.paths.root / ".git").exists():
-            raise AppError("GIT_WORKTREE", "当前目录为 Git 源码仓库，请使用 git pull 更新。")
+            raise AppError(
+                "GIT_WORKTREE", "当前目录为 Git 源码仓库，请使用 git pull 更新。"
+            )
         ok, reason = self._can_apply()
         if not ok:
             raise AppError("UPDATE_CONFLICT", reason)
@@ -477,14 +529,18 @@ class UpdateManager:
             if self._state["state"] in ("downloading", "ready"):
                 return dict(self._state)
             if not self._state.get("update_available"):
-                raise AppError("NO_UPDATE_AVAILABLE", "请先检查并确认存在可用的新版本。")
+                raise AppError(
+                    "NO_UPDATE_AVAILABLE", "请先检查并确认存在可用的新版本。"
+                )
             dl_url = str(self._state.get("download_url") or "")
             man_url = str(self._state.get("manifest_url") or "")
             sha_url = str(self._state.get("sha256_url") or "")
             light_dl_url = str(self._state.get("light_download_url") or "")
             light_sha_url = str(self._state.get("light_sha256_url") or "")
             if not dl_url or not man_url:
-                raise AppError("MISSING_RELEASE_ASSETS", "该发行版缺少完整的升级压缩包或校验清单。")
+                raise AppError(
+                    "MISSING_RELEASE_ASSETS", "该发行版缺少完整的升级压缩包或校验清单。"
+                )
             cancel_ev = threading.Event()
             self._cancel_event = cancel_ev
             self._state["state"] = "downloading"
@@ -514,7 +570,11 @@ class UpdateManager:
         def _progress(got: int, total: int) -> None:
             pct = round(min(88.0, (got * 85.0 / total) + 3.0), 1) if total > 0 else 50.0
             got_mb = got / (1024 * 1024)
-            size_txt = f"{got_mb:.1f} / {total / (1024 * 1024):.1f} MB" if total > 0 else f"{got_mb:.1f} MB"
+            size_txt = (
+                f"{got_mb:.1f} / {total / (1024 * 1024):.1f} MB"
+                if total > 0
+                else f"{got_mb:.1f} MB"
+            )
             with self._lock:
                 self._state["progress"] = pct
                 self._state["message"] = f"正在下载{label} ({size_txt})..."
@@ -640,10 +700,14 @@ class UpdateManager:
                             if exc.response.status_code != 404:
                                 raise
                             light_zip_path.unlink(missing_ok=True)
-                            logger.info("Lightweight update archive returned 404; falling back to full archive.")
+                            logger.info(
+                                "Lightweight update archive returned 404; falling back to full archive."
+                            )
                             with self._lock:
                                 self._state["progress"] = 3.0
-                                self._state["message"] = "轻量更新包不可用，改用完整更新包..."
+                                self._state["message"] = (
+                                    "轻量更新包不可用，改用完整更新包..."
+                                )
                             self._emit()
 
                         if light_downloaded:
@@ -651,16 +715,26 @@ class UpdateManager:
                                 raise JobCancelledError("已取消更新")
                             with self._lock:
                                 self._state["progress"] = 92.0
-                                self._state["message"] = "正在解压轻量更新包并校验全部文件哈希..."
+                                self._state["message"] = (
+                                    "正在解压轻量更新包并校验全部文件哈希..."
+                                )
                             self._emit()
                             light_stage_dir = Path(
-                                tempfile.mkdtemp(prefix="staged-light-", dir=str(updates_dir))
+                                tempfile.mkdtemp(
+                                    prefix="staged-light-", dir=str(updates_dir)
+                                )
                             )
                             try:
-                                _extract_update_zip_safely(light_zip_path, light_stage_dir)
+                                _extract_update_zip_safely(
+                                    light_zip_path, light_stage_dir
+                                )
                                 light_zip_path.unlink(missing_ok=True)
-                                _hydrate_staged_bin(self.paths.root, light_stage_dir, bin_entries)
-                                indexed_files = verify_staged_manifest(light_stage_dir, manifest)
+                                _hydrate_staged_bin(
+                                    self.paths.root, light_stage_dir, bin_entries
+                                )
+                                indexed_files = verify_staged_manifest(
+                                    light_stage_dir, manifest
+                                )
                                 active_stage_dir = light_stage_dir
                             except (ValueError, zipfile.BadZipFile) as exc:
                                 light_zip_path.unlink(missing_ok=True)
@@ -671,7 +745,9 @@ class UpdateManager:
                                 )
                                 with self._lock:
                                     self._state["progress"] = 3.0
-                                    self._state["message"] = "轻量更新包与清单不匹配，改用完整更新包..."
+                                    self._state["message"] = (
+                                        "轻量更新包与清单不匹配，改用完整更新包..."
+                                    )
                                 self._emit()
 
                 if indexed_files is None:
@@ -727,11 +803,15 @@ class UpdateManager:
                     {
                         "schema": "pending_update_v2",
                         "version": target_version,
-                        "staged_dir": active_stage_dir.name if active_stage_dir is not None else "staged",
+                        "staged_dir": active_stage_dir.name
+                        if active_stage_dir is not None
+                        else "staged",
                         "manifest_file": UPDATE_MANIFEST_NAME,
                         "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                         "files": indexed_files,
-                        "prepared_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "prepared_at": datetime.now(timezone.utc).isoformat(
+                            timespec="seconds"
+                        ),
                     },
                 )
                 self._state.update(

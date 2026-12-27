@@ -211,8 +211,14 @@ class AsrWorkerManager:
                 raise JobCancelledError("任务已取消")
             if time.monotonic() >= deadline:
                 self.shutdown()
-                action_label = "模型加载超时" if payload.get("op") == "load" else "单块转写超时"
-                return {"ok": False, "timeout": True, "error": f"{action_label} (>{timeout_s:.0f}s)"}
+                action_label = (
+                    "模型加载超时" if payload.get("op") == "load" else "单块转写超时"
+                )
+                return {
+                    "ok": False,
+                    "timeout": True,
+                    "error": f"{action_label} (>{timeout_s:.0f}s)",
+                }
             worker_thread.join(timeout=0.1)
 
         if err_box:
@@ -259,7 +265,9 @@ class AsrWorkerManager:
         out_degraded_ranges: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         # Inspect local active model identity strictly offline before touching CUDA or Hub.
-        local_pair = inspect_local_asr_pair(self.paths, snapshot, allow_compute_hash=True)
+        local_pair = inspect_local_asr_pair(
+            self.paths, snapshot, allow_compute_hash=True
+        )
         sig = (
             compute_asr_signature(
                 snapshot,
@@ -296,8 +304,16 @@ class AsrWorkerManager:
                     text = str(seg.get("text") or "").strip()
                     if not text:
                         continue
-                    s = round(max(ch.start_s, min(ch.end_s, offset + float(seg.get("start", 0.0)))), 4)
-                    e = round(max(s, min(ch.end_s, offset + float(seg.get("end", 0.0)))), 4)
+                    s = round(
+                        max(
+                            ch.start_s,
+                            min(ch.end_s, offset + float(seg.get("start", 0.0))),
+                        ),
+                        4,
+                    )
+                    e = round(
+                        max(s, min(ch.end_s, offset + float(seg.get("end", 0.0)))), 4
+                    )
                     items.append(
                         {
                             "start": s,
@@ -377,8 +393,16 @@ class AsrWorkerManager:
                     text = str(seg.get("text") or "").strip()
                     if not text:
                         continue
-                    s = round(max(win_start, min(win_end, win_start + float(seg.get("start", 0.0)))), 4)
-                    e = round(max(s, min(win_end, win_start + float(seg.get("end", 0.0)))), 4)
+                    s = round(
+                        max(
+                            win_start,
+                            min(win_end, win_start + float(seg.get("start", 0.0))),
+                        ),
+                        4,
+                    )
+                    e = round(
+                        max(s, min(win_end, win_start + float(seg.get("end", 0.0)))), 4
+                    )
                     seam_global.append(
                         {
                             "start": s,
@@ -508,7 +532,9 @@ class AsrWorkerManager:
                 for attempt in range(attempts):
                     if cancel_event is not None and cancel_event.is_set():
                         raise JobCancelledError("任务已取消")
-                    if proc is None or (hasattr(proc, "poll") and proc.poll() is not None):
+                    if proc is None or (
+                        hasattr(proc, "poll") and proc.poll() is not None
+                    ):
                         proc = self._ensure_worker_loaded(
                             runtime_dir,
                             model_path,
@@ -542,12 +568,19 @@ class AsrWorkerManager:
                     if resp.get("ok"):
                         return (resp, "")
                     err_msg = str(resp.get("error") or "未知转写异常")
-                    if resp.get("fatal_cuda") or is_fatal_cuda_error(RuntimeError(err_msg)):
+                    if resp.get("fatal_cuda") or is_fatal_cuda_error(
+                        RuntimeError(err_msg)
+                    ):
                         raise FatalCudaError(err_msg)
                     if resp.get("timeout"):
                         proc = None
                     if attempt + 1 < attempts:
-                        logger.warning("%s failed on attempt %d, retrying: %s", label, attempt + 1, err_msg)
+                        logger.warning(
+                            "%s failed on attempt %d, retrying: %s",
+                            label,
+                            attempt + 1,
+                            err_msg,
+                        )
                 return (None, err_msg)
 
             def _emit_warning(msg: str) -> None:
@@ -599,18 +632,36 @@ class AsrWorkerManager:
                             if not isinstance(rng, dict):
                                 continue
                             rs = round(
-                                max(ch.start_s, min(ch.end_s, ch.start_s + float(rng.get("start", 0.0)))),
+                                max(
+                                    ch.start_s,
+                                    min(
+                                        ch.end_s,
+                                        ch.start_s + float(rng.get("start", 0.0)),
+                                    ),
+                                ),
                                 4,
                             )
                             re_ = round(
-                                max(rs, min(ch.end_s, ch.start_s + float(rng.get("end", ch.duration_s)))),
+                                max(
+                                    rs,
+                                    min(
+                                        ch.end_s,
+                                        ch.start_s
+                                        + float(rng.get("end", ch.duration_s)),
+                                    ),
+                                ),
                                 4,
                             )
                             reason = str(
-                                rng.get("reason") or ("loop_detected" if loop_flag else "truncated_at_cap")
+                                rng.get("reason")
+                                or (
+                                    "loop_detected" if loop_flag else "truncated_at_cap"
+                                )
                             )
                             if reason not in ("loop_detected", "truncated_at_cap"):
-                                reason = "loop_detected" if loop_flag else "truncated_at_cap"
+                                reason = (
+                                    "loop_detected" if loop_flag else "truncated_at_cap"
+                                )
                             chunk_degraded_global.append(
                                 {
                                     "start": rs,
@@ -624,19 +675,27 @@ class AsrWorkerManager:
                             {
                                 "start": round(ch.start_s, 4),
                                 "end": round(ch.end_s, 4),
-                                "reason": "loop_detected" if loop_flag else "truncated_at_cap",
+                                "reason": "loop_detected"
+                                if loop_flag
+                                else "truncated_at_cap",
                                 "empty": len(segs) == 0,
                             }
                         )
 
-                    chunk_empty_ranges = [r for r in chunk_degraded_global if r["empty"]]
+                    chunk_empty_ranges = [
+                        r for r in chunk_degraded_global if r["empty"]
+                    ]
                     chunk_empty_dur = sum(
-                        max(0.0, float(r["end"]) - float(r["start"])) for r in chunk_empty_ranges
+                        max(0.0, float(r["end"]) - float(r["start"]))
+                        for r in chunk_empty_ranges
                     )
                     degraded_empty_duration_s += chunk_empty_dur
                     global_degraded_ranges.extend(chunk_degraded_global)
 
-                    if chunk_empty_ranges and degraded_empty_duration_s > max_allowed_empty_s + 1e-6:
+                    if (
+                        chunk_empty_ranges
+                        and degraded_empty_duration_s > max_allowed_empty_s + 1e-6
+                    ):
                         span_desc = "、".join(
                             f"{_format_hms(r['start'])}–{_format_hms(r['end'])}"
                             for r in chunk_empty_ranges
@@ -675,7 +734,12 @@ class AsrWorkerManager:
                         )
 
                     by_index[ch.index] = segs
-                    if trunc_flag or loop_flag or chunk_degraded_global or used_enhanced_retry:
+                    if (
+                        trunc_flag
+                        or loop_flag
+                        or chunk_degraded_global
+                        or used_enhanced_retry
+                    ):
                         logger.warning(
                             "ASR chunk %s (%.1fs) ended with degraded/enhanced flag; skipping cache write (%d segments).",
                             ch.index,
@@ -789,9 +853,13 @@ def has_boundary_speech(
     proximity_s: float = _SEAM_PROXIMITY_S,
 ) -> bool:
     """Return True if either side has speech within `proximity_s` of `cut_s`."""
-    if any(float(seg.get("end", 0.0)) >= cut_s - proximity_s for seg in left_global_segs):
+    if any(
+        float(seg.get("end", 0.0)) >= cut_s - proximity_s for seg in left_global_segs
+    ):
         return True
-    if any(float(seg.get("start", 0.0)) <= cut_s + proximity_s for seg in right_global_segs):
+    if any(
+        float(seg.get("start", 0.0)) <= cut_s + proximity_s for seg in right_global_segs
+    ):
         return True
     return False
 
@@ -848,8 +916,12 @@ def reconcile_seam_segments(
             return True
         return False
 
-    rep_left = [idx for idx, seg in enumerate(left_segs) if _overlaps_bridge(seg, "left")]
-    rep_right = [idx for idx, seg in enumerate(right_segs) if _overlaps_bridge(seg, "right")]
+    rep_left = [
+        idx for idx, seg in enumerate(left_segs) if _overlaps_bridge(seg, "left")
+    ]
+    rep_right = [
+        idx for idx, seg in enumerate(right_segs) if _overlaps_bridge(seg, "right")
+    ]
 
     # Guard 1: require at least one boundary fragment to replace, and at most one per side.
     if (len(rep_left) + len(rep_right)) == 0 or len(rep_left) > 1 or len(rep_right) > 1:
@@ -871,14 +943,16 @@ def reconcile_seam_segments(
 
     # Guard 4: at least one replaced fragment must hug the actual cut point (<= 0.5s),
     # so two intact sentences separated by a clear pause across `cut_s` are never merged.
-    hugs_cut = any(float(left_segs[idx]["end"]) >= cut_s - 0.50 for idx in rep_left) or any(
-        float(right_segs[idx]["start"]) <= cut_s + 0.50 for idx in rep_right
-    )
+    hugs_cut = any(
+        float(left_segs[idx]["end"]) >= cut_s - 0.50 for idx in rep_left
+    ) or any(float(right_segs[idx]["start"]) <= cut_s + 0.50 for idx in rep_right)
     if not hugs_cut:
         return (left_segs, right_segs, False)
 
     new_left = [dict(seg) for idx, seg in enumerate(left_segs) if idx not in rep_left]
-    new_right = [dict(seg) for idx, seg in enumerate(right_segs) if idx not in rep_right]
+    new_right = [
+        dict(seg) for idx, seg in enumerate(right_segs) if idx not in rep_right
+    ]
     new_left.append(bridge)
     new_left.sort(key=lambda item: (item["start"], item["end"]))
     return (new_left, new_right, True)
@@ -920,7 +994,9 @@ def _pick_low_energy_split_index(audio: Any, *, sr: int = _BISECT_SAMPLE_RATE) -
     return lo + best_rel + (win // 2)
 
 
-def _strip_trailing_tight_repeats(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _strip_trailing_tight_repeats(
+    segments: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     """Trim a degenerate tail of >=4 back-to-back identical lines left on a leaf loop."""
     if len(segments) < 4:
         return segments
@@ -998,10 +1074,17 @@ def transcribe_audio_with_bisect(
         recent_repeat_min_count=int(recent_repeat_min_count),
         recent_repeat_penalty=float(recent_repeat_penalty),
     )
-    loop_hit = bool(getattr(out, "loop_detected", False)) or detect_moss_repetition_loop(out.text)
+    loop_hit = bool(
+        getattr(out, "loop_detected", False)
+    ) or detect_moss_repetition_loop(out.text)
     degraded = bool(out.truncated_at_cap) or loop_hit
 
-    if degraded and _depth < max_depth and duration_s > min_split_duration_s and len(audio) >= sample_rate * 4:
+    if (
+        degraded
+        and _depth < max_depth
+        and duration_s > min_split_duration_s
+        and len(audio) >= sample_rate * 4
+    ):
         split_idx = _pick_low_energy_split_index(audio, sr=sample_rate)
         left_audio = audio[:split_idx]
         right_audio = audio[split_idx:]
@@ -1010,8 +1093,12 @@ def transcribe_audio_with_bisect(
         right_dur = len(right_audio) / float(sample_rate)
 
         def _sub_budget(sub_dur: float) -> int:
-            scaled = max(256, int(round(max_new_tokens * (sub_dur / max(1.0, duration_s)))))
-            derived = compute_moss_max_new_tokens(sub_dur, tokens_per_second=tokens_per_second)
+            scaled = max(
+                256, int(round(max_new_tokens * (sub_dur / max(1.0, duration_s))))
+            )
+            derived = compute_moss_max_new_tokens(
+                sub_dur, tokens_per_second=tokens_per_second
+            )
             return min(scaled, derived)
 
         left_res = transcribe_audio_with_bisect(
@@ -1062,7 +1149,9 @@ def transcribe_audio_with_bisect(
                 }
             )
         merged.sort(key=lambda item: (item["start"], item["end"]))
-        merged_degraded: list[dict[str, Any]] = [dict(r) for r in left_res.get("degraded_ranges") or ()]
+        merged_degraded: list[dict[str, Any]] = [
+            dict(r) for r in left_res.get("degraded_ranges") or ()
+        ]
         for rng in right_res.get("degraded_ranges") or ():
             s = round(max(0.0, min(duration_s, split_offset + float(rng["start"]))), 4)
             e = round(max(s, min(duration_s, split_offset + float(rng["end"]))), 4)
@@ -1076,15 +1165,23 @@ def transcribe_audio_with_bisect(
             )
         merged_degraded.sort(key=lambda item: (item["start"], item["end"]))
         return {
-            "raw_text": "\n".join(p for p in (left_res["raw_text"], right_res["raw_text"]) if p),
+            "raw_text": "\n".join(
+                p for p in (left_res["raw_text"], right_res["raw_text"]) if p
+            ),
             "segments": merged,
-            "truncated_at_cap": bool(left_res["truncated_at_cap"] or right_res["truncated_at_cap"]),
-            "loop_detected": bool(left_res["loop_detected"] or right_res["loop_detected"]),
-            "generated_tokens": int(left_res["generated_tokens"]) + int(right_res["generated_tokens"]),
+            "truncated_at_cap": bool(
+                left_res["truncated_at_cap"] or right_res["truncated_at_cap"]
+            ),
+            "loop_detected": bool(
+                left_res["loop_detected"] or right_res["loop_detected"]
+            ),
+            "generated_tokens": int(left_res["generated_tokens"])
+            + int(right_res["generated_tokens"]),
             "bisected": True,
             "degraded_ranges": merged_degraded,
             "used_enhanced_retry": bool(
-                left_res.get("used_enhanced_retry") or right_res.get("used_enhanced_retry")
+                left_res.get("used_enhanced_retry")
+                or right_res.get("used_enhanced_retry")
             ),
         }
 
@@ -1097,8 +1194,12 @@ def transcribe_audio_with_bisect(
     # Retry ONLY empty looping leaves with tightened penalties (skip if caller already set >= enhanced values).
     if loop_hit and not segments:
         enh_rep = max(float(repetition_penalty), _LEAF_RETRY_MIN_REPETITION_PENALTY)
-        enh_rec = max(float(recent_repeat_penalty), _LEAF_RETRY_MIN_RECENT_REPEAT_PENALTY)
-        if enh_rep > float(repetition_penalty) or enh_rec > float(recent_repeat_penalty):
+        enh_rec = max(
+            float(recent_repeat_penalty), _LEAF_RETRY_MIN_RECENT_REPEAT_PENALTY
+        )
+        if enh_rep > float(repetition_penalty) or enh_rec > float(
+            recent_repeat_penalty
+        ):
             used_enhanced_retry = True
             retry_out = engine.transcribe(
                 audio,
@@ -1109,11 +1210,13 @@ def transcribe_audio_with_bisect(
                 recent_repeat_min_count=int(recent_repeat_min_count),
                 recent_repeat_penalty=enh_rec,
             )
-            retry_loop = bool(getattr(retry_out, "loop_detected", False)) or detect_moss_repetition_loop(
-                retry_out.text
-            )
+            retry_loop = bool(
+                getattr(retry_out, "loop_detected", False)
+            ) or detect_moss_repetition_loop(retry_out.text)
             retry_trunc = bool(retry_out.truncated_at_cap)
-            retry_segs = _extract_segments_from_decode(retry_out, duration_s, loop_detected=retry_loop)
+            retry_segs = _extract_segments_from_decode(
+                retry_out, duration_s, loop_detected=retry_loop
+            )
             gen_tokens += int(retry_out.generated_tokens)
             raw_text = retry_out.text
             segments = retry_segs
@@ -1195,12 +1298,19 @@ def run_worker_stdio_loop() -> int:
                         prompt=str(req["prompt"]),
                         max_new_tokens=int(req["max_new_tokens"]),
                         tokens_per_second=float(
-                            req.get("tokens_per_second", DEFAULT_MOSS_DECODE_TOKENS_PER_SECOND)
+                            req.get(
+                                "tokens_per_second",
+                                DEFAULT_MOSS_DECODE_TOKENS_PER_SECOND,
+                            )
                         ),
                         repetition_penalty=float(req.get("repetition_penalty", 1.10)),
                         recent_repeat_window=int(req.get("recent_repeat_window", 160)),
-                        recent_repeat_min_count=int(req.get("recent_repeat_min_count", 5)),
-                        recent_repeat_penalty=float(req.get("recent_repeat_penalty", 0.60)),
+                        recent_repeat_min_count=int(
+                            req.get("recent_repeat_min_count", 5)
+                        ),
+                        recent_repeat_penalty=float(
+                            req.get("recent_repeat_penalty", 0.60)
+                        ),
                     )
                     sys.stdout.write(
                         json.dumps(

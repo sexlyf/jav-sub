@@ -61,7 +61,9 @@ class JobRunResult:
     error_message: str = ""
 
 
-def _create_job_logger(log_path: Path, logger_name: str) -> tuple[logging.Logger, logging.FileHandler]:
+def _create_job_logger(
+    log_path: Path, logger_name: str
+) -> tuple[logging.Logger, logging.FileHandler]:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     job_logger = logging.getLogger(logger_name)
     job_logger.setLevel(logging.INFO)
@@ -71,7 +73,9 @@ def _create_job_logger(log_path: Path, logger_name: str) -> tuple[logging.Logger
         existing.close()
     handler = logging.FileHandler(log_path, mode="a", encoding="utf-8")
     handler.setFormatter(
-        logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+        logging.Formatter(
+            "%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+        )
     )
     job_logger.addHandler(handler)
     return (job_logger, handler)
@@ -133,7 +137,10 @@ class PipelineRunner:
                 protected.add(str(video_path.expanduser().resolve()).lower())
             return protected
 
-        snapshot: ConfigSnapshot = self.settings.current().with_overrides(
+        recognition_mode = str(job.get("recognition_mode") or "ja")
+        snapshot: ConfigSnapshot = self.settings.snapshot_for_mode(
+            recognition_mode
+        ).with_overrides(
             TRANSLATION_BACKEND=job["backend"],
             TARGET_LANG=job["target_lang"],
             TRANSLATION_MAX_WORKERS=job["max_workers"],
@@ -150,7 +157,12 @@ class PipelineRunner:
 
         def _log(msg: str, *, level: str = "info") -> None:
             if job_logger is not None:
-                getattr(job_logger, "warning" if level == "warn" else ("error" if level == "stage-error" else "info"))(msg)
+                getattr(
+                    job_logger,
+                    "warning"
+                    if level == "warn"
+                    else ("error" if level == "stage-error" else "info"),
+                )(msg)
             self.event_bus.publish(
                 AppEvent(
                     kind="log",
@@ -218,7 +230,9 @@ class PipelineRunner:
                             ass_template=snapshot.raw("ASS_TEMPLATE", ""),
                             on_exists=on_exists,
                             protected_norms=_protected_input_norms(),
-                            reserved_output_norms=self.store.active_output_srt_norms(exclude_job_id=job_id),
+                            reserved_output_norms=self.store.active_output_srt_norms(
+                                exclude_job_id=job_id
+                            ),
                         )
                     except AppError as exc:
                         if exc.code not in ("TARGET_EXISTS", "EXPORT_FAILED"):
@@ -249,7 +263,9 @@ class PipelineRunner:
                         )
                     shutil.rmtree(job_tmp_dir, ignore_errors=True)
                     elapsed = round(time.perf_counter() - started_t, 2)
-                    _log(f"已从归档产物直接恢复导出 -> {exported_path.name}（共 {cue_count} 条字幕，耗时 {elapsed:.1f}s）")
+                    _log(
+                        f"已从归档产物直接恢复导出 -> {exported_path.name}（共 {cue_count} 条字幕，耗时 {elapsed:.1f}s）"
+                    )
                     done_rec = self.store.finish_run(
                         job_id,
                         run_id,
@@ -271,11 +287,19 @@ class PipelineRunner:
                         duration_s=elapsed,
                     )
 
-            source_language = "en" if str(snapshot.raw("ASR_MODEL_REPO", "")).lower().startswith("mrom1/") else "ja"
+            source_language = "en" if recognition_mode == "en" else "ja"
             if job_kind == "retranslate" and source_gen_str:
-                _source_manifest, source_archive = load_verified_bilingual_archive(Path(source_gen_str))
-                source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
-                source_language = str(source_meta.get("source_language") or source_language)
+                _source_manifest, source_archive = load_verified_bilingual_archive(
+                    Path(source_gen_str)
+                )
+                source_meta = (
+                    source_archive.get("metadata")
+                    if isinstance(source_archive.get("metadata"), dict)
+                    else {}
+                )
+                source_language = str(
+                    source_meta.get("source_language") or source_language
+                )
             publish_meta: dict[str, Any] = {
                 "job_kind": job_kind,
                 "backend": "none" if skip_translation else snapshot.translation_backend,
@@ -286,31 +310,49 @@ class PipelineRunner:
                 if skip_translation:
                     raise AppError("INVALID_MODE", "重新翻译仅支持译文或双语模式。")
                 if not source_gen_str:
-                    raise AppError("CORRUPT_GENERATION", "缺少源任务归档路径，无法重新翻译。")
-                _log(f"开始重新翻译任务（模式={mode}，后端={snapshot.translation_backend}，跳过语音识别）")
+                    raise AppError(
+                        "CORRUPT_GENERATION", "缺少源任务归档路径，无法重新翻译。"
+                    )
+                _log(
+                    f"开始重新翻译任务（模式={mode}，后端={snapshot.translation_backend}，跳过语音识别）"
+                )
                 _report_stage(StageId.PROBING.value, 0, 1)
                 cues, orig_meta = extract_source_cues_from_archive(Path(source_gen_str))
                 if orig_meta.get("video_duration_s") is not None:
                     publish_meta["video_duration_s"] = orig_meta["video_duration_s"]
-                if isinstance(orig_meta.get("asr_degraded_ranges"), list) and orig_meta["asr_degraded_ranges"]:
-                    publish_meta["asr_degraded_ranges"] = orig_meta["asr_degraded_ranges"]
+                if (
+                    isinstance(orig_meta.get("asr_degraded_ranges"), list)
+                    and orig_meta["asr_degraded_ranges"]
+                ):
+                    publish_meta["asr_degraded_ranges"] = orig_meta[
+                        "asr_degraded_ranges"
+                    ]
                 publish_meta["source_generation_dir"] = source_gen_str
-                _log(f"已从历史归档读取 {len(cues)} 条日文原文，准备按当前设置重新翻译")
+                _log(f"已从历史归档读取 {len(cues)} 条原文，准备按当前设置重新翻译")
             elif job_kind == "srt":
                 if skip_translation:
-                    raise AppError("INVALID_MODE", "导入日文 SRT 仅支持翻译输出（译文或双语模式）。")
+                    raise AppError(
+                        "INVALID_MODE",
+                        "导入日文 SRT 仅支持翻译输出（译文或双语模式）。",
+                    )
                 if not video_path.is_file():
                     raise AppError("SRT_NOT_FOUND", f"找不到源字幕文件：{video_path}")
-                _log(f"开始日文 SRT 翻译任务（模式={mode}，后端={snapshot.translation_backend}）")
+                _log(
+                    f"开始日文 SRT 翻译任务（模式={mode}，后端={snapshot.translation_backend}）"
+                )
                 _report_stage(StageId.PROBING.value, 0, 1)
                 cues = load_srt_file(video_path)
                 publish_meta["source_srt"] = video_path.name
-                _log(f"已解析日文 SRT 文件，共 {len(cues)} 条字幕，跳过语音识别直接翻译")
+                _log(
+                    f"已解析日文 SRT 文件，共 {len(cues)} 条字幕，跳过语音识别直接翻译"
+                )
             else:
                 if not video_path.is_file():
                     raise AppError("VIDEO_NOT_FOUND", f"找不到源视频文件：{video_path}")
 
-                _log(f"开始任务（模式={mode}，后端={'跳过翻译' if skip_translation else snapshot.translation_backend}）")
+                _log(
+                    f"开始任务（模式={mode}，后端={'跳过翻译' if skip_translation else snapshot.translation_backend}）"
+                )
                 _report_stage(StageId.PROBING.value, 0, 1)
 
                 media_fp = compute_media_fingerprint(video_path)
@@ -328,7 +370,9 @@ class PipelineRunner:
                 selected_ordinal: int | None = None
                 if len(audio_streams) > 1 and selected_audio is not None:
                     selected_ordinal = selected_audio.audio_ordinal
-                    desc_parts = [p for p in (selected_audio.language, selected_audio.title) if p]
+                    desc_parts = [
+                        p for p in (selected_audio.language, selected_audio.title) if p
+                    ]
                     track_desc = f"（{' / '.join(desc_parts)}）" if desc_parts else ""
                     _log(
                         f"检测到 {len(audio_streams)} 条音轨，自动选择音轨 #{selected_ordinal + 1}{track_desc}"
@@ -380,7 +424,9 @@ class PipelineRunner:
                     cut_kinds=cut_kinds,
                     cancel_event=cancel_event,
                 )
-                _log(f"音频时长 {wav_dur:.1f}s，规划为 {len(chunk_specs)} 个识别分块（按帧直接读取）")
+                _log(
+                    f"音频时长 {wav_dur:.1f}s，规划为 {len(chunk_specs)} 个识别分块（按帧直接读取）"
+                )
 
                 asr_degraded_ranges: list[dict[str, Any]] = []
                 raw_segments = self.asr_worker.transcribe_chunks(
@@ -399,12 +445,17 @@ class PipelineRunner:
                 cues = plan_source_cues(
                     raw_segments,
                     max_source_chars=int(snapshot.get("SUBTITLE_MAX_SOURCE_CHARS", 32)),
-                    max_display_s=float(snapshot.get("SUBTITLE_MAX_DISPLAY_DURATION_S", 7.0)),
+                    max_display_s=float(
+                        snapshot.get("SUBTITLE_MAX_DISPLAY_DURATION_S", 7.0)
+                    ),
                     min_duration_s=float(snapshot.get("MIN_SUBTITLE_DURATION", 0.6)),
                     linger_s=float(snapshot.get("SUBTITLE_LINGER_S", 0.35)),
                     filter_vocalisations=filter_vocalisations,
+                    vocalisation_language=source_language,
                 )
-                filter_note = "（已开启纯喘息/语气词过滤）" if filter_vocalisations else ""
+                filter_note = (
+                    "（已开启纯喘息/语气词过滤）" if filter_vocalisations else ""
+                )
                 _log(f"原文断句完成：共规划 {len(cues)} 条字幕单元{filter_note}")
 
             translations: list[str] | None = None
@@ -440,7 +491,9 @@ class PipelineRunner:
                 metadata=publish_meta,
                 on_exists=on_exists,
                 protected_norms=_protected_input_norms(),
-                reserved_output_norms=self.store.active_output_srt_norms(exclude_job_id=job_id),
+                reserved_output_norms=self.store.active_output_srt_norms(
+                    exclude_job_id=job_id
+                ),
             )
 
             elapsed = round(time.perf_counter() - started_t, 2)
@@ -470,7 +523,9 @@ class PipelineRunner:
 
             shutil.rmtree(job_tmp_dir, ignore_errors=True)
             final_srt = published.exported_srt_path
-            _log(f"任务完成：共导出 {published.cue_count} 条字幕 -> {final_srt.name}（耗时 {elapsed:.1f}s）")
+            _log(
+                f"任务完成：共导出 {published.cue_count} 条字幕 -> {final_srt.name}（耗时 {elapsed:.1f}s）"
+            )
             rec = self.store.finish_run(
                 job_id,
                 run_id,
@@ -478,7 +533,9 @@ class PipelineRunner:
                 subtitle_cue_count=published.cue_count,
                 duration_s=elapsed,
                 generation_dir=str(published.generation_dir),
-                output_srt_path=str(final_srt) if str(final_srt).lower() != str(target_srt_path).lower() else "",
+                output_srt_path=str(final_srt)
+                if str(final_srt).lower() != str(target_srt_path).lower()
+                else "",
             )
             self._emit_terminal(rec)
             return JobRunResult(
@@ -501,7 +558,11 @@ class PipelineRunner:
                 error_code="" if pause_intent else "CANCELLED",
                 error_message="" if pause_intent else "任务已取消",
             )
-            final_status = str(rec["status"]) if rec is not None else ("paused" if pause_intent else "cancelled")
+            final_status = (
+                str(rec["status"])
+                if rec is not None
+                else ("paused" if pause_intent else "cancelled")
+            )
             if final_status == "paused":
                 _log("任务已暂停，恢复后将自动复用已完成缓存", level="warn")
             else:

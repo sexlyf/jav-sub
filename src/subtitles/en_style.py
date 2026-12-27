@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 
-_MARKUP_TAG_RE = re.compile(r"</?\s*(?:i|b|u|em|strong|font)(?:\s[^>]*)?>|\{\\[^}]*\}", re.IGNORECASE)
+_MARKUP_TAG_RE = re.compile(
+    r"</?\s*(?:i|b|u|em|strong|font)(?:\s[^>]*)?>|\{\\[^}]*\}", re.IGNORECASE
+)
 _BREAK_PUNCTUATION_RE = re.compile(r"[.,，。、、;；:：…⋯‥]+")
 _SPACE_RUN_RE = re.compile(r"[ \t\u3000]+")
 

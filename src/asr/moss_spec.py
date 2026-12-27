@@ -13,9 +13,13 @@ DEFAULT_ASR_MODEL_REPO = "jaykwok/MOSS-Transcribe-Diarize-JA-NSFW-GGUF"
 DEFAULT_ASR_MODEL_FILE = "MOSS-Transcribe-Diarize-JA-NSFW-BF16.gguf"
 DEFAULT_ASR_MMPROJ_FILE = "mmproj-MOSS-Transcribe-Diarize-JA-NSFW-BF16.gguf"
 DEFAULT_ASR_MODEL_REVISION = "ae1ef7bc9cbbc0239111f081b8a7389046daa27e"
-DEFAULT_ASR_MODEL_SHA256 = "541d07fd47a3cbeab4ffd6c031d6ac0b09bff8031bd868983b7f4e3bd6378bdc"
+DEFAULT_ASR_MODEL_SHA256 = (
+    "541d07fd47a3cbeab4ffd6c031d6ac0b09bff8031bd868983b7f4e3bd6378bdc"
+)
 DEFAULT_ASR_MODEL_BYTES = 1_198_182_720
-DEFAULT_ASR_MMPROJ_SHA256 = "671e91c24e2504016d5261661aa05aab90d2645682e78e3756af134c5affbdfc"
+DEFAULT_ASR_MMPROJ_SHA256 = (
+    "671e91c24e2504016d5261661aa05aab90d2645682e78e3756af134c5affbdfc"
+)
 DEFAULT_ASR_MMPROJ_BYTES = 628_667_392
 
 DEFAULT_MOSS_PROMPT = (
@@ -35,9 +39,7 @@ _TIMESTAMP_FULL_RE = re.compile(rf"^{_TIMESTAMP_PATTERN}s?$", re.IGNORECASE)
 _SPEAKER_ID_PATTERN = r"(?:S\d{1,3}|SPEAKER_?\d{1,3}|SPK_?\d{1,3}|unk)"
 _SPEAKER_ID_FULL_RE = re.compile(rf"^{_SPEAKER_ID_PATTERN}$", re.IGNORECASE)
 _BRACKET_TOKEN_RE = re.compile(r"\[+([^\[\]\r\n]*?)\]+")
-_TRUNCATED_TRAILING_TS_RE = re.compile(
-    r"\[\s*\d+(?::\d{1,2}){0,2}(?:\.\d*)?\s*$"
-)
+_TRUNCATED_TRAILING_TS_RE = re.compile(r"\[\s*\d+(?::\d{1,2}){0,2}(?:\.\d*)?\s*$")
 _ACOUSTIC_EVENT_WORDS = (
     r"laughter|laugh|music|bgm|applause|cough|sigh|noise|breath|cry|gasp|silence|inaudible|chuckle|giggle|sob|scream|groan|moan|kiss"
     r"|音楽|笑い|笑|拍手|咳|ため息|泣き声|泣く|悲鳴|呼吸|息|雑音|無音|歓声|効果音|くしゃみ|いびき|うめき声"
@@ -78,7 +80,11 @@ def normalize_japanese_text(text: str) -> str:
 
 
 def build_moss_prompt(prompt_override: str = "", hotwords: str = "") -> str:
-    base = prompt_override.strip() or os.getenv("ASR_MOSS_PROMPT", "").strip() or DEFAULT_MOSS_PROMPT
+    base = (
+        prompt_override.strip()
+        or os.getenv("ASR_MOSS_PROMPT", "").strip()
+        or DEFAULT_MOSS_PROMPT
+    )
     hw = hotwords.strip() or os.getenv("ASR_MOSS_HOTWORDS", "").strip()
     if hw:
         return f"{base}热词提示：{hw}"
@@ -178,7 +184,9 @@ def _collect_structural_headers(
         if tokens[i].kind == "ts" and tokens[i].ts_value is not None:
             tgt = _paired_header_target(tokens, i)
             if tgt is not None:
-                headers.append((tokens[i].ts_value, tokens[tgt].kind, tokens[tgt].inner))
+                headers.append(
+                    (tokens[i].ts_value, tokens[tgt].kind, tokens[tgt].inner)
+                )
                 i = tgt + 1
                 continue
         i += 1
@@ -296,7 +304,9 @@ def parse_moss_transcript(
 
     max_duration = (
         float(duration_s)
-        if duration_s is not None and math.isfinite(float(duration_s)) and float(duration_s) > 0.0
+        if duration_s is not None
+        and math.isfinite(float(duration_s))
+        and float(duration_s) > 0.0
         else None
     )
     segments: list[dict[str, Any]] = []
@@ -383,7 +393,8 @@ def parse_moss_transcript(
         # Standalone `[tag]` / `[speaker]` without a preceding `[ts]` inside a speaker turn.
         norm_inner = tok.inner.lower()
         if tok.inner and (
-            _ACOUSTIC_EVENT_INNER_RE.fullmatch(tok.inner) or norm_inner in chunk_event_tags
+            _ACOUSTIC_EVENT_INNER_RE.fullmatch(tok.inner)
+            or norm_inner in chunk_event_tags
         ):
             i += 1
             continue
