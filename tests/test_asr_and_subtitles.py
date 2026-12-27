@@ -260,7 +260,7 @@ def test_english_subtitle_punctuation_and_ass_template_rendering() -> None:
 
     with pytest.raises(Exception, match="缺少 EN 样式"):
         validate_ass_template(
-            DEFAULT_ASS_TEMPLATE.replace("Style: EN,Arial,20,", "Style: XX,Arial,20,")
+            DEFAULT_ASS_TEMPLATE.replace("Style: EN,Arial,42,", "Style: XX,Arial,42,")
         )
 
 
