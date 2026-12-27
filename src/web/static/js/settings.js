@@ -547,7 +547,7 @@ export function initSettingsController() {
     for (const b of translationBindings) {
       payload[b.key] = b.read ? b.read(b.el) : b.el.value.trim();
     }
-    if (apiKeyInput.value.trim()) {
+    if (backendSel.value === 'openai' && apiKeyInput.value.trim()) {
       payload.API_KEY = apiKeyInput.value.trim();
     }
     const { data } = await requestJson('/api/settings', { method: 'POST', body: payload });
@@ -587,6 +587,7 @@ export function initSettingsController() {
         if (b.afterLoad) b.afterLoad(data);
       }
     }
+    if (!data.has_api_key && !apiKeyInput.value.trim()) apiKeyInput.value = 'ollama';
     apiKeyPreview.textContent = data.has_api_key ? `当前已保存密钥：${data.api_key_preview}` : '尚未保存密钥';
     modelPreview.textContent = data.model ? `当前模型：${data.model}` : '';
     syncSubtitleModeLabels();

@@ -57,3 +57,24 @@ def test_bilingual_ass_groups_source_before_translation_without_alignment_tags()
     assert "Style: JP," in rendered and ",2,2,8,10,10,10,1" in rendered
     assert "Style: EN," in rendered and ",2,2,8,10,10,10,1" in rendered
     assert count == 2
+
+
+def test_dmzj_default_template_preserves_styles_and_expands_filename() -> None:
+    rendered, _count = render_ass(
+        [{"start": 0.0, "end": 1.0, "text": "Hello"}],
+        ["你好"],
+        mode="bilingual",
+        source_language="en",
+        template=DEFAULT_ASS_TEMPLATE,
+        filename="sample-video",
+    )
+    assert "Title: sample-video" in rendered
+    assert "Original Script: sample-video" in rendered
+    assert "Audio File:" not in rendered
+    assert "Video File:" not in rendered
+    assert "Style: JP,MS Gothic,38," in rendered
+    assert "Style: EN,Arial,42," in rendered
+    assert "Style: CN,楷体,60," in rendered
+    assert ",1,1.5,0,2,10,10,10,134" in rendered
+    assert ",1,2,0,2,10,10,55,134" in rendered
+    assert "{filename}" not in rendered

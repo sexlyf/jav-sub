@@ -633,3 +633,19 @@ def test_subtitle_output_extensions_follow_mode_and_source_language(
         compute_output_srt_path(video, mode="ja_only", source_language="en").name
         == "sample.en.srt"
     )
+
+
+def test_openai_compatible_defaults_do_not_change_local_backend(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path / "defaults_app")
+    ws.ensure_runtime_dirs()
+    mgr = SettingsManager(ws)
+    snap = mgr.current()
+
+    assert snap.translation_backend == "llamacpp"
+    assert snap.raw("LLAMACPP_MODEL_REPO") == "tencent/Hy-MT3-7B-GGUF"
+    assert snap.raw("API_KEY") == ""
+    assert snap.raw("OPENAI_COMPATIBILITY_BASE_URL") == "http://127.0.0.1:11434/v1"
+    assert snap.raw("LLM_MODEL_NAME") == "hy-mt2-30b-apex:latest"
+    assert snap.translation_style == (
+        "亲密对白直白撩人、色气且有情欲张力，多用地道成人字幕口语与自然语气词；日常剧情对话保持自然通顺。"
+    )
