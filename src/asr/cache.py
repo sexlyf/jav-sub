@@ -10,6 +10,8 @@ import os
 import sqlite3
 import time
 from pathlib import Path
+
+from asr.moss_spec import build_moss_prompt
 from typing import Any
 
 from core.settings import ConfigSnapshot
@@ -41,6 +43,11 @@ def compute_asr_signature(
         "mmproj_file": snapshot.get("ASR_MMPROJ_FILE"),
         "model_sha256": str(model_sha256 or "").strip().lower(),
         "mmproj_sha256": str(mmproj_sha256 or "").strip().lower(),
+        # Include the effective prompt so prompt-policy changes invalidate cached transcripts.
+        "effective_prompt": build_moss_prompt(
+            snapshot.raw("ASR_MOSS_PROMPT"),
+            snapshot.raw("ASR_MOSS_HOTWORDS"),
+        ),
         "gguf_path": snapshot.raw("ASR_GGUF_PATH"),
         "mmproj_path": snapshot.raw("ASR_MMPROJ_PATH"),
         "prompt": snapshot.raw("ASR_MOSS_PROMPT"),
