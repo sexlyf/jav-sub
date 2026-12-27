@@ -8,9 +8,9 @@ from typing import Any
 # Standalone acknowledgements/interjections are intentionally eligible: in this
 # subtitle workflow they add little value and are commonly understood without translation.
 FILLER_TOKENS = frozenset({
-    "ah", "aha", "eh", "er", "hmm", "hm", "huh", "mm", "mmm", "mhm",
+    "ah", "aha", "eh", "er", "hmm", "hm", "huh", "m", "mm", "mmm", "mhm",
     "oh", "ooh", "uh", "uhh", "um", "umm", "yeah", "yea", "yep", "yup",
-    "yes", "no", "nah", "nope", "okay", "ok", "right", "good",
+    "yes", "yean", "no", "nah", "nope", "okay", "ok", "right", "good",
 })
 TOKEN_RE = re.compile(r"[a-z]+", re.IGNORECASE)
 QUESTION_RE = re.compile(r"[?？]")
@@ -20,12 +20,15 @@ MIN_REPEAT_TOKENS = 2
 
 
 def _tokens(text: str) -> list[str]:
-    return [m.group(0).lower() for m in TOKEN_RE.finditer(str(text or ""))]
+    return [re.sub(r"(.)\\1+", r"\\1", m.group(0).lower()) for m in TOKEN_RE.finditer(str(text or ""))]
 
 
 def _is_filler_cue(text: str) -> bool:
     cleaned = str(text or "").strip()
     if not cleaned or QUESTION_RE.search(cleaned):
+        return False
+    # Preserve mixed-script or numeric cues rather than matching only their English fragments.
+    if re.search(r"[^A-Za-z\\s.,!?;:'\"…\\-—()]", cleaned):
         return False
     tokens = _tokens(cleaned)
     # Do not erase a cue containing any lexical word outside the explicit filler set.
