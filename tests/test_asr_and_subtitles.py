@@ -61,11 +61,13 @@ def test_moss_prompt_prioritizes_acoustic_evidence(
 
     prompt = build_moss_prompt()
     assert "实际听到的日语语音" in prompt
-    assert "不要仅凭语法是否通顺" in prompt
+    assert "实际音节、音拍、长短音、促音、清浊音" in prompt
+    assert "前后对白的语义进行消歧" in prompt
     assert "多个候选词的发音都与音频相容" in prompt
-    assert "语境只能用于发音相容候选之间的消歧" in prompt
-    assert "剧情背景" in prompt
-    assert "不要擅自补全、纠正或改写" in prompt
+    assert "语境只能帮助区分有音频依据、发音相容的候选" in prompt
+    assert "不能仅凭剧情、语法是否通顺或常见表达" in prompt
+    assert "不要猜测" in prompt
+    assert "不要擅自润色、补全、纠正或改写" in prompt
     assert "起始时间戳" in prompt
 
     custom = build_moss_prompt("自定义转写要求", "作品名")
