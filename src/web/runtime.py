@@ -722,7 +722,11 @@ class WebRuntime:
         }
 
     def retry_job(self, job_id: str) -> dict[str, Any]:
-        snap = self.settings.current()
+        existing, _, _, _ = self.store.get_job(job_id)
+        if existing is None:
+            raise KeyError(job_id)
+        recognition_mode = str(existing.get("recognition_mode") or "ja")
+        snap = self.settings.snapshot_for_mode(recognition_mode)
         with self._queue_cv:
             if self._storage_cleaning:
                 raise AppError("STORAGE_CLEANUP_IN_PROGRESS", "正在清理存储空间，请等待完成后再重试任务。")
