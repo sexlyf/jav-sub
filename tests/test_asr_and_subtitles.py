@@ -31,6 +31,7 @@ from asr.moss_mel import (
     whisper_mel_filters,
 )
 from asr.moss_spec import (
+    build_moss_prompt,
     detect_moss_repetition_loop,
     detect_token_cycle,
     has_moss_structural_markers,
@@ -50,6 +51,22 @@ from subtitles.ja_style import format_ja_cue
 from subtitles.planner import plan_source_cues
 from subtitles.srt import build_srt_and_bilingual_records
 from subtitles.zh_style import format_target_cue
+
+
+def test_moss_prompt_prioritizes_acoustic_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ASR_MOSS_PROMPT", raising=False)
+    monkeypatch.delenv("ASR_MOSS_HOTWORDS", raising=False)
+
+    prompt = build_moss_prompt()
+    assert "实际听到的日语语音" in prompt
+    assert "不要仅凭语法是否通顺" in prompt
+    assert "剧情背景" in prompt
+    assert "不要擅自补全、纠正或改写" in prompt
+    assert "起始时间戳" in prompt
+
+    custom = build_moss_prompt("自定义转写要求", "作品名")
+    assert custom.startswith("自定义转写要求")
+    assert "热词提示：作品名" in custom
 
 
 def test_moss_abi_struct_sizes_and_mel_frontend() -> None:
