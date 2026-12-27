@@ -62,7 +62,7 @@ def probe_nvidia_gpus() -> list[GpuDeviceInfo]:
             timeout=8,
             **_no_window_kwargs(),
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return []
     if proc.returncode != 0:
         return []
@@ -113,7 +113,9 @@ def probe_nvidia_gpus() -> list[GpuDeviceInfo]:
     return all_gpus
 
 
-def require_cuda_gpu(*, gpu_index: int = 0, min_physical_vram_mb: int = 4096) -> GpuDeviceInfo:
+def require_cuda_gpu(
+    *, gpu_index: int = 0, min_physical_vram_mb: int = 4096
+) -> GpuDeviceInfo:
     gpus = probe_nvidia_gpus()
     if not gpus:
         raise FatalCudaError(
@@ -131,7 +133,9 @@ def require_cuda_gpu(*, gpu_index: int = 0, min_physical_vram_mb: int = 4096) ->
     return dev
 
 
-def terminate_process_tree(proc: subprocess.Popen[Any] | None, *, timeout_s: float = 5.0) -> bool:
+def terminate_process_tree(
+    proc: subprocess.Popen[Any] | None, *, timeout_s: float = 5.0
+) -> bool:
     if proc is None:
         return True
     if proc.poll() is not None:
@@ -145,7 +149,7 @@ def terminate_process_tree(proc: subprocess.Popen[Any] | None, *, timeout_s: flo
                 timeout=max(2.0, timeout_s),
                 **_no_window_kwargs(),
             )
-        except (OSError, subprocess.SubprocessError):
+        except OSError, subprocess.SubprocessError:
             pass
     try:
         proc.kill()
@@ -170,7 +174,9 @@ class StuckProcessRecord:
 class GpuCoordinator:
     """Single mutex/condition coordinator arbitrating ASR worker vs llama-server VRAM."""
 
-    def __init__(self, *, on_change: Callable[[dict[str, Any]], None] | None = None) -> None:
+    def __init__(
+        self, *, on_change: Callable[[dict[str, Any]], None] | None = None
+    ) -> None:
         self._cond = threading.Condition(threading.Lock())
         self._active_kind: str | None = None  # "asr" | "llm" | None
         self._active_leases: int = 0
@@ -300,7 +306,11 @@ class GpuCoordinator:
                     )
 
                 # ASR is strictly single-stream; LLM allows concurrent batch leases on same server.
-                can_share = kind == "llm" and self._active_kind == "llm" and not self._draining_llm
+                can_share = (
+                    kind == "llm"
+                    and self._active_kind == "llm"
+                    and not self._draining_llm
+                )
                 if self._active_leases == 0 or can_share:
                     if self._active_leases == 0 and other_kind in self._evict_hooks:
                         evict_hook = self._evict_hooks[other_kind]
@@ -326,7 +336,9 @@ class GpuCoordinator:
                 try:
                     ok = bool(evict_hook())
                 except Exception:
-                    logger.warning("Failed evicting idle %s GPU owner", other_kind, exc_info=True)
+                    logger.warning(
+                        "Failed evicting idle %s GPU owner", other_kind, exc_info=True
+                    )
                 if not ok:
                     with self._cond:
                         self._active_leases -= 1

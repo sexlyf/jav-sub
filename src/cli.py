@@ -16,7 +16,12 @@ from core.gpu import probe_nvidia_gpus
 from core.hub import check_gguf_ready, check_llama_runtime_ready
 from core.media import SUBTITLE_EXTENSIONS, find_media_tool
 from core.model_updater import inspect_local_asr_pair
-from core.paths import WorkspaceInstanceLock, WorkspacePaths, default_paths, read_app_version
+from core.paths import (
+    WorkspaceInstanceLock,
+    WorkspacePaths,
+    default_paths,
+    read_app_version,
+)
 from core.settings import (
     SPEC_BY_KEY,
     VALID_SUBTITLE_MODES,
@@ -32,7 +37,9 @@ from core.store import (
 from pipeline.runner import PipelineRunner
 
 
-def build_doctor_report(paths: WorkspacePaths, settings: SettingsManager) -> dict[str, Any]:
+def build_doctor_report(
+    paths: WorkspacePaths, settings: SettingsManager
+) -> dict[str, Any]:
     snap = settings.current()
     ffmpeg_ok = False
     ffmpeg_path = ""
@@ -50,7 +57,9 @@ def build_doctor_report(paths: WorkspacePaths, settings: SettingsManager) -> dic
 
     gpus = probe_nvidia_gpus()
     runtime_ok, runtime_reason = check_llama_runtime_ready(paths, snap)
-    asr_ready = inspect_local_asr_pair(paths, snap, allow_compute_hash=False) is not None
+    asr_ready = (
+        inspect_local_asr_pair(paths, snap, allow_compute_hash=False) is not None
+    )
     llm_ready, _ = check_gguf_ready(
         paths,
         str(snap.get("LLAMACPP_MODEL_REPO")),
@@ -58,8 +67,14 @@ def build_doctor_report(paths: WorkspacePaths, settings: SettingsManager) -> dic
         (snap.raw("LLAMACPP_GGUF_PATH"),),
     )
 
-    min_vram = 8000 if snap.translation_backend == "llamacpp" else int(snap.get("ASR_MIN_PHYSICAL_VRAM_MB", 4096))
-    gpu_ok = bool(gpus) and gpus[0].total_mb >= int(snap.get("ASR_MIN_PHYSICAL_VRAM_MB", 4096))
+    min_vram = (
+        8000
+        if snap.translation_backend == "llamacpp"
+        else int(snap.get("ASR_MIN_PHYSICAL_VRAM_MB", 4096))
+    )
+    gpu_ok = bool(gpus) and gpus[0].total_mb >= int(
+        snap.get("ASR_MIN_PHYSICAL_VRAM_MB", 4096)
+    )
 
     return {
         "ok": bool(ffmpeg_ok and ffprobe_ok and gpu_ok and not settings.file_error),
@@ -101,31 +116,51 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
     ws.ensure_runtime_dirs()
     settings = SettingsManager(ws)
 
-    parser = argparse.ArgumentParser(prog="jav-sub", description="jav-sub 日语字幕生成与翻译命令行")
+    parser = argparse.ArgumentParser(
+        prog="jav-sub", description="jav-sub 日语字幕生成与翻译命令行"
+    )
     sub = parser.add_subparsers(dest="subcommand", required=True)
 
     p_run = sub.add_parser("run", help="无头处理一个或多个视频 / 日文 SRT 并导出字幕")
     p_run.add_argument("videos", nargs="+", help="输入视频或日文 .srt 文件路径")
-    p_run.add_argument("--mode", choices=VALID_SUBTITLE_MODES, default="zh", help="字幕输出模式")
-    p_run.add_argument("--output-dir", default="", help="输出目录（默认保存到源文件所在目录）")
+    p_run.add_argument(
+        "--mode", choices=VALID_SUBTITLE_MODES, default="zh", help="字幕输出模式"
+    )
+    p_run.add_argument(
+        "--output-dir", default="", help="输出目录（默认保存到源文件所在目录）"
+    )
     p_run.add_argument(
         "--on-exists",
         choices=("overwrite", "skip", "rename"),
         default="overwrite",
         help="目标字幕已存在时的处理策略：overwrite（默认覆盖）/ skip（跳过）/ rename（另存新名）",
     )
-    p_run.add_argument("--backend", choices=VALID_TRANSLATION_BACKENDS, default="", help="覆盖翻译后端")
+    p_run.add_argument(
+        "--backend", choices=VALID_TRANSLATION_BACKENDS, default="", help="覆盖翻译后端"
+    )
     p_run.add_argument("--target-lang", default="", help="覆盖目标语言")
     p_run.add_argument("--max-workers", type=int, default=0, help="API 并发请求数")
-    p_run.add_argument("--json", action="store_true", dest="json_output", help="输出结构化 JSONL 事件")
+    p_run.add_argument(
+        "--json", action="store_true", dest="json_output", help="输出结构化 JSONL 事件"
+    )
 
-    p_doc = sub.add_parser("doctor", help="检查本机运行环境、CUDA、FFmpeg 与模型就绪状态")
-    p_doc.add_argument("--json", action="store_true", dest="json_output", help="输出 JSON 诊断结果")
+    p_doc = sub.add_parser(
+        "doctor", help="检查本机运行环境、CUDA、FFmpeg 与模型就绪状态"
+    )
+    p_doc.add_argument(
+        "--json", action="store_true", dest="json_output", help="输出 JSON 诊断结果"
+    )
 
     p_cfg = sub.add_parser("config", help="查看、校验或修改持久化配置")
-    p_cfg.add_argument("action", choices=("show", "validate", "set"), nargs="?", default="show")
-    p_cfg.add_argument("pairs", nargs="*", help="KEY=VALUE 配置赋值（仅用于 config set）")
-    p_cfg.add_argument("--json", action="store_true", dest="json_output", help="输出 JSON 格式")
+    p_cfg.add_argument(
+        "action", choices=("show", "validate", "set"), nargs="?", default="show"
+    )
+    p_cfg.add_argument(
+        "pairs", nargs="*", help="KEY=VALUE 配置赋值（仅用于 config set）"
+    )
+    p_cfg.add_argument(
+        "--json", action="store_true", dest="json_output", help="输出 JSON 格式"
+    )
 
     args = parser.parse_args(argv)
 
@@ -135,17 +170,27 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
             sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         else:
             print(f"jav-sub v{report['version']} 环境自检")
-            print(f"  FFmpeg / FFprobe : {'正常' if report['ffmpeg']['ok'] else '缺失'}")
+            print(
+                f"  FFmpeg / FFprobe : {'正常' if report['ffmpeg']['ok'] else '缺失'}"
+            )
             devs = report["cuda"]["devices"]
             if devs:
                 d0 = devs[0]
-                print(f"  NVIDIA GPU       : {d0['name']} ({d0['total_mb']} MiB, 空闲 {d0['free_mb']} MiB)")
+                print(
+                    f"  NVIDIA GPU       : {d0['name']} ({d0['total_mb']} MiB, 空闲 {d0['free_mb']} MiB)"
+                )
             else:
                 print("  NVIDIA GPU       : 未检测到可用 CUDA 显卡")
             m = report["models"]
-            print(f"  CUDA 推理运行库  : {'已就绪' if m['llama_cpp_runtime_ready'] else '首次使用时自动下载'}")
-            print(f"  MOSS 识别模型    : {'已就绪' if m['asr_gguf_ready'] else '首次转录时自动下载'}")
-            print(f"  Hy-MT3 翻译模型  : {'已就绪' if m['local_llm_gguf_ready'] else '首次本地翻译时自动下载'}")
+            print(
+                f"  CUDA 推理运行库  : {'已就绪' if m['llama_cpp_runtime_ready'] else '首次使用时自动下载'}"
+            )
+            print(
+                f"  MOSS 识别模型    : {'已就绪' if m['asr_gguf_ready'] else '首次转录时自动下载'}"
+            )
+            print(
+                f"  Hy-MT3 翻译模型  : {'已就绪' if m['local_llm_gguf_ready'] else '首次本地翻译时自动下载'}"
+            )
             if report["config"]["file_error"]:
                 print(f"  配置文件错误     : {report['config']['file_error']}")
             for iss in report["config"]["issues"]:
@@ -173,7 +218,9 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
             snap = settings.current()
 
         view = {
-            spec.key: (mask_secret(snap.raw(spec.key)) if spec.secret else snap.get(spec.key))
+            spec.key: (
+                mask_secret(snap.raw(spec.key)) if spec.secret else snap.get(spec.key)
+            )
             for spec in SPEC_BY_KEY.values()
         }
         payload = {
@@ -208,7 +255,11 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
     source_language = "en" if recognition_mode == "en" else "ja"
     backend = args.backend or snap.translation_backend
     target_lang = args.target_lang or snap.target_lang
-    workers = args.max_workers if args.max_workers > 0 else int(snap.get("TRANSLATION_MAX_WORKERS", 4))
+    workers = (
+        args.max_workers
+        if args.max_workers > 0
+        else int(snap.get("TRANSLATION_MAX_WORKERS", 4))
+    )
 
     bus = EventBus()
     if args.json_output:
@@ -217,7 +268,11 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
         )
     else:
         bus.subscribe_sync(
-            lambda ev: print(ev.message, flush=True) if ev.kind == "log" and ev.message else None
+            lambda ev: (
+                print(ev.message, flush=True)
+                if ev.kind == "log" and ev.message
+                else None
+            )
         )
 
     instance_lock = WorkspaceInstanceLock(ws)
@@ -241,7 +296,12 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
             if vp.suffix.lower() in SUBTITLE_EXTENSIONS and args.mode == "ja_only":
                 msg = f"[{vp.name}] 导入日文 SRT 仅支持译文或双语模式，无法使用 --mode ja_only"
                 if args.json_output:
-                    sys.stdout.write(json.dumps({"kind": "error", "message": msg}, ensure_ascii=False) + "\n")
+                    sys.stdout.write(
+                        json.dumps(
+                            {"kind": "error", "message": msg}, ensure_ascii=False
+                        )
+                        + "\n"
+                    )
                     sys.stdout.flush()
                 else:
                     print(msg, file=sys.stderr)
@@ -259,7 +319,11 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
         )
         reqs: list[NewJobRequest] = []
         for item in planned:
-            if item.conflict_reason in ("batch", "active") and not item.skipped and args.on_exists == "overwrite":
+            if (
+                item.conflict_reason in ("batch", "active")
+                and not item.skipped
+                and args.on_exists == "overwrite"
+            ):
                 reason_desc = (
                     "与本批次其他任务输出路径冲突"
                     if item.conflict_reason == "batch"
@@ -270,7 +334,12 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
                     "请使用 --on-exists rename（自动编号另存）或 --on-exists skip。"
                 )
                 if args.json_output:
-                    sys.stdout.write(json.dumps({"kind": "error", "message": msg}, ensure_ascii=False) + "\n")
+                    sys.stdout.write(
+                        json.dumps(
+                            {"kind": "error", "message": msg}, ensure_ascii=False
+                        )
+                        + "\n"
+                    )
                     sys.stdout.flush()
                 else:
                     print(msg, file=sys.stderr)
@@ -289,11 +358,17 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
                     }
                 )
                 if not args.json_output:
-                    print(f"[{item.input_path.name}] 已存在字幕 {item.base_srt.name}，按 --on-exists skip 跳过", flush=True)
+                    print(
+                        f"[{item.input_path.name}] 已存在字幕 {item.base_srt.name}，按 --on-exists skip 跳过",
+                        flush=True,
+                    )
                 continue
             explicit_out = (
                 str(item.resolved_srt)
-                if (item.protected_input_redirected or str(item.resolved_srt).lower() != str(item.base_srt).lower())
+                if (
+                    item.protected_input_redirected
+                    or str(item.resolved_srt).lower() != str(item.base_srt).lower()
+                )
                 else ""
             )
             reqs.append(
@@ -322,12 +397,19 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
                     "请先等待/取消对应任务，或改用 --on-exists rename / skip。"
                 )
                 if args.json_output:
-                    sys.stdout.write(json.dumps({"kind": "error", "message": msg}, ensure_ascii=False) + "\n")
+                    sys.stdout.write(
+                        json.dumps(
+                            {"kind": "error", "message": msg}, ensure_ascii=False
+                        )
+                        + "\n"
+                    )
                     sys.stdout.flush()
                 else:
                     print(msg, file=sys.stderr)
                 return 2
-            res = runner.execute_job(str(claimed["job_id"]), cancel_event=cancel_ev, claimed_job=claimed)
+            res = runner.execute_job(
+                str(claimed["job_id"]), cancel_event=cancel_ev, claimed_job=claimed
+            )
             if res is not None:
                 results.append(res.__dict__)
                 if res.status == "cancelled":
@@ -337,7 +419,10 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
                     exit_code = 4
         if args.json_output:
             sys.stdout.write(
-                json.dumps({"kind": "summary", "ok": exit_code == 0, "results": results}, ensure_ascii=False)
+                json.dumps(
+                    {"kind": "summary", "ok": exit_code == 0, "results": results},
+                    ensure_ascii=False,
+                )
                 + "\n"
             )
             sys.stdout.flush()

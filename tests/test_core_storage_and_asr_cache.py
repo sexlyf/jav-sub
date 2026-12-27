@@ -15,7 +15,12 @@ import pytest
 
 import bootstrap
 import core.storage as storage_mod
-from asr.cache import ASR_CACHE_DB_NAME, ASR_CACHE_SCHEMA, AsrChunkCache, compute_asr_signature
+from asr.cache import (
+    ASR_CACHE_DB_NAME,
+    ASR_CACHE_SCHEMA,
+    AsrChunkCache,
+    compute_asr_signature,
+)
 from core.model_updater import ASR_MANIFEST_FILENAME, write_active_asr_manifest
 from core.paths import WorkspaceInstanceLock, WorkspacePaths, is_safe_workspace_path
 from core.settings import SettingsManager
@@ -36,12 +41,16 @@ def _make_junction(link_path: Path, target_path: Path) -> None:
         link_path.symlink_to(target_path, target_is_directory=True)
 
 
-def _create_official_output_archive(root: Path, job_id: str, *, extra_file: str | None = None) -> Path:
+def _create_official_output_archive(
+    root: Path, job_id: str, *, extra_file: str | None = None
+) -> Path:
     archive = root / job_id
     gen_dir = archive / "generations" / "gen-run1"
     gen_dir.mkdir(parents=True, exist_ok=True)
     srt_name = "sample-a.srt"
-    (gen_dir / srt_name).write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8")
+    (gen_dir / srt_name).write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8"
+    )
     manifest = {
         "schema": GENERATION_MANIFEST_SCHEMA,
         "job_id": job_id,
@@ -88,7 +97,9 @@ def _create_hf_hub_revision(
     return (repo_dir, created_files)
 
 
-def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(tmp_path: Path) -> None:
+def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(
+    tmp_path: Path,
+) -> None:
     ws = WorkspacePaths(tmp_path / "asr_cache_ws")
     ws.ensure_runtime_dirs()
     snap = SettingsManager(ws).current()
@@ -98,8 +109,14 @@ def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(tmp_path: Pat
     sha_v3 = "a" * 64
     sha_silent = "e" * 64
     with AsrChunkCache(ws.asr_cache_dir) as cache:
-        assert cache.put(sig, sha_v3, [{"start": 0.0, "end": 1.5, "speaker": "S01", "text": "おはよう"}])
-        assert cache.get(sig, sha_v3) == [{"start": 0.0, "end": 1.5, "speaker": "S01", "text": "おはよう"}]
+        assert cache.put(
+            sig,
+            sha_v3,
+            [{"start": 0.0, "end": 1.5, "speaker": "S01", "text": "おはよう"}],
+        )
+        assert cache.get(sig, sha_v3) == [
+            {"start": 0.0, "end": 1.5, "speaker": "S01", "text": "おはよう"}
+        ]
         # Real silence `[]` is preserved as a valid cache hit.
         assert cache.put(sig, sha_silent, [])
         assert cache.get(sig, sha_silent) == []
@@ -120,7 +137,10 @@ def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(tmp_path: Pat
             ("bad_inf", b'[{"start":0.0,"end":Infinity,"text":"x"}]'),
             ("bad_order", b'[{"start":2.0,"end":1.0,"text":"x"}]'),
             ("bad_bool", b'[{"start":true,"end":2.0,"text":"x"}]'),
-            ("bad_overflow", f'[{{"start":{10**400},"end":{10**400},"text":"x"}}]'.encode("ascii")),
+            (
+                "bad_overflow",
+                f'[{{"start":{10**400},"end":{10**400},"text":"x"}}]'.encode("ascii"),
+            ),
         ]
         for key, raw_blob in malformed_payloads:
             conn.execute(
@@ -132,7 +152,15 @@ def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(tmp_path: Pat
         conn.close()
 
     with AsrChunkCache(ws.asr_cache_dir) as cache:
-        for key in ("bad_null", "bad_str_ts", "bad_nan", "bad_inf", "bad_order", "bad_bool", "bad_overflow"):
+        for key in (
+            "bad_null",
+            "bad_str_ts",
+            "bad_nan",
+            "bad_inf",
+            "bad_order",
+            "bad_bool",
+            "bad_overflow",
+        ):
             assert cache.get(sig, key) is None
         # Real silence stored in SQLite still returns `[]`.
         assert cache.get(sig, sha_silent) == []
@@ -142,13 +170,25 @@ def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(tmp_path: Pat
     vac_ws.ensure_runtime_dirs()
     vac_db = vac_ws.asr_cache_dir / ASR_CACHE_DB_NAME
     big_text = "あ" * 2500
-    with AsrChunkCache(vac_ws.asr_cache_dir, max_entries=120, max_bytes=10 * 1024 * 1024) as cache:
+    with AsrChunkCache(
+        vac_ws.asr_cache_dir, max_entries=120, max_bytes=10 * 1024 * 1024
+    ) as cache:
         for i in range(120):
-            assert cache.put(sig, f"{i:064x}", [{"start": 0.0, "end": 2.0, "speaker": "S01", "text": big_text}])
+            assert cache.put(
+                sig,
+                f"{i:064x}",
+                [{"start": 0.0, "end": 2.0, "speaker": "S01", "text": big_text}],
+            )
     size_before = vac_db.stat().st_size
 
-    with AsrChunkCache(vac_ws.asr_cache_dir, max_entries=20, max_bytes=10 * 1024 * 1024) as cache:
-        assert cache.put(sig, f"{999:064x}", [{"start": 0.0, "end": 2.0, "speaker": "S01", "text": big_text}])
+    with AsrChunkCache(
+        vac_ws.asr_cache_dir, max_entries=20, max_bytes=10 * 1024 * 1024
+    ) as cache:
+        assert cache.put(
+            sig,
+            f"{999:064x}",
+            [{"start": 0.0, "end": 2.0, "speaker": "S01", "text": big_text}],
+        )
         assert cache._conn is not None
         for i in range(120):
             cache._conn.execute(
@@ -171,7 +211,14 @@ def test_sqlite_asr_cache_pragmas_vacuum_validation_and_corruption(tmp_path: Pat
     db_path.write_bytes(b"not-a-valid-sqlite-database-header!!!")
     with AsrChunkCache(ws.asr_cache_dir) as cache:
         assert cache.get(sig, sha_v3) is None
-        assert cache.put(sig, "d" * 64, [{"start": 0.0, "end": 0.5, "speaker": "S01", "text": "x"}]) is False
+        assert (
+            cache.put(
+                sig,
+                "d" * 64,
+                [{"start": 0.0, "end": 0.5, "speaker": "S01", "text": "x"}],
+            )
+            is False
+        )
         db_path.unlink()
     assert not db_path.exists()
 
@@ -197,7 +244,9 @@ def test_ancestor_junction_blocks_storage_cleanup(tmp_path: Path) -> None:
     protected_model_dir = ws.models_dir / "llm" / "ab"
     protected_model_dir.mkdir(parents=True)
     precious_gguf = protected_model_dir / ("a" * 32 + ".json")
-    precious_gguf.write_text(json.dumps({"schema": LLM_CACHE_SCHEMA, "items": {"1": "hi"}}), encoding="utf-8")
+    precious_gguf.write_text(
+        json.dumps({"schema": LLM_CACHE_SCHEMA, "items": {"1": "hi"}}), encoding="utf-8"
+    )
 
     # Also place an ASR v3 JSON inside `models/asr/` so junctioned `cache/asr` sees it.
     sig = "a" * 24
@@ -205,16 +254,24 @@ def test_ancestor_junction_blocks_storage_cleanup(tmp_path: Path) -> None:
     model_asr_json = ws.models_dir / "asr" / sig / sha[:2] / f"{sha}.json"
     model_asr_json.parent.mkdir(parents=True)
     model_asr_json.write_text(
-        json.dumps({"schema": ASR_CACHE_SCHEMA, "segments": [{"start": 0.0, "end": 1.0, "text": "ok"}]}),
+        json.dumps(
+            {
+                "schema": ASR_CACHE_SCHEMA,
+                "segments": [{"start": 0.0, "end": 1.0, "text": "ok"}],
+            }
+        ),
         encoding="utf-8",
     )
 
     _make_junction(ws.cache_dir, ws.models_dir)
-    assert is_safe_workspace_path(
-        ws.llm_cache_dir / "ab" / ("a" * 32 + ".json"),
-        allowed_root=ws.llm_cache_dir,
-        workspace_root=ws.root,
-    ) is False
+    assert (
+        is_safe_workspace_path(
+            ws.llm_cache_dir / "ab" / ("a" * 32 + ".json"),
+            allowed_root=ws.llm_cache_dir,
+            workspace_root=ws.root,
+        )
+        is False
+    )
 
     snap = SettingsManager(ws).current()
     prot = build_storage_protection(ws, snap)
@@ -246,7 +303,9 @@ def test_ancestor_junction_blocks_storage_cleanup(tmp_path: Path) -> None:
     assert old_ext_log.is_file()
 
 
-def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: Path) -> None:
+def test_storage_unknown_user_files_and_manifest_ownership_protection(
+    tmp_path: Path,
+) -> None:
     ws = WorkspacePaths(tmp_path / "strict_ownership_ws")
     ws.ensure_runtime_dirs()
     snap = SettingsManager(ws).current()
@@ -257,7 +316,9 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
     stranger_srt = ws.logs_dir / "sample-a.srt"
     new_log = ws.job_logs_dir / "new.run.log"
     old_log.write_text("old-log" * 20, encoding="utf-8")
-    stranger_srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nkeep\n", encoding="utf-8")
+    stranger_srt.write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\nkeep\n", encoding="utf-8"
+    )
     new_log.write_text("recent", encoding="utf-8")
     os.utime(old_log, (now - 10 * 86400, now - 10 * 86400))
     os.utime(stranger_srt, (now - 10 * 86400, now - 10 * 86400))
@@ -272,8 +333,12 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
 
     unrelated12 = ws.asr_cache_dir / "222222222222"
     unrelated12.mkdir(parents=True)
-    (unrelated12 / "signature.json").write_text('{"schema":"unrelated_v1"}', encoding="utf-8")
-    (unrelated12 / ("2" * 64 + ".json")).write_text('{"schema":"unrelated_v1"}', encoding="utf-8")
+    (unrelated12 / "signature.json").write_text(
+        '{"schema":"unrelated_v1"}', encoding="utf-8"
+    )
+    (unrelated12 / ("2" * 64 + ".json")).write_text(
+        '{"schema":"unrelated_v1"}', encoding="utf-8"
+    )
 
     real12 = ws.asr_cache_dir / "4a4dcc17177d"
     real12.mkdir(parents=True)
@@ -281,19 +346,26 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
         '{"schema":"asr_result_cache_v1","stage":"text","backend":"qwen"}',
         encoding="utf-8",
     )
-    (real12 / ("1" * 64 + ".json")).write_text('{"schema":"asr_result_cache_v1"}', encoding="utf-8")
+    (real12 / ("1" * 64 + ".json")).write_text(
+        '{"schema":"asr_result_cache_v1"}', encoding="utf-8"
+    )
     (real12 / "keep_me.txt").write_text("user file inside legacy dir", encoding="utf-8")
 
     legacy_v2 = ws.asr_cache_dir / ("2" * 24) / "aa"
     legacy_v2.mkdir(parents=True)
-    (legacy_v2 / ("a" * 64 + ".json")).write_text('{"schema":"moss_asr_chunk_v2","segments":[]}', encoding="utf-8")
+    (legacy_v2 / ("a" * 64 + ".json")).write_text(
+        '{"schema":"moss_asr_chunk_v2","segments":[]}', encoding="utf-8"
+    )
     (legacy_v2 / "stranger.txt").write_text("keep", encoding="utf-8")
 
     # 3. LLM cache: valid 32-hex schema JSON cleaned; `cache/llm/sample-b.srt` & malformed list schema preserved without TypeError!
     llm_bucket = ws.llm_cache_dir / "ab"
     llm_bucket.mkdir(parents=True)
     valid_llm = llm_bucket / ("a" * 32 + ".json")
-    valid_llm.write_text(json.dumps({"schema": LLM_CACHE_SCHEMA, "items": {"1": "你好"}}), encoding="utf-8")
+    valid_llm.write_text(
+        json.dumps({"schema": LLM_CACHE_SCHEMA, "items": {"1": "你好"}}),
+        encoding="utf-8",
+    )
     stranger_llm_srt = ws.llm_cache_dir / "sample-b.srt"
     stranger_llm_srt.write_text("keep srt", encoding="utf-8")
     stranger_llm_json = llm_bucket / ("b" * 32 + ".json")
@@ -301,11 +373,15 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
 
     # 4. Outputs: exact manifest match cleaned; archive with extra `sample-a-edited.srt` & malformed list-schema manifest preserved!
     cleanable_out = _create_official_output_archive(ws.outputs_dir, "done_job")
-    edited_out = _create_official_output_archive(ws.outputs_dir, "edited_job", extra_file="sample-a-edited.srt")
+    edited_out = _create_official_output_archive(
+        ws.outputs_dir, "edited_job", extra_file="sample-a-edited.srt"
+    )
     paused_out = _create_official_output_archive(ws.outputs_dir, "paused_retry_job")
     malformed_out = ws.outputs_dir / "malformed_schema_job" / "generations" / "gen-bad"
     malformed_out.mkdir(parents=True)
-    (malformed_out / "manifest.json").write_text('{"schema": [], "files": {}}', encoding="utf-8")
+    (malformed_out / "manifest.json").write_text(
+        '{"schema": [], "files": {}}', encoding="utf-8"
+    )
 
     # 5. External junction inside tmp/chunks + pending-update.json protection.
     ext_dir = tmp_path / "external_victim"
@@ -316,7 +392,9 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
     _make_junction(ws.chunks_tmp_dir / "escape", ext_dir)
     (ws.chunks_tmp_dir / "chunk_0001.wav").write_bytes(b"1" * 1024)
     ws.updates_tmp_dir.mkdir(parents=True, exist_ok=True)
-    (ws.updates_tmp_dir / "pending-update.json").write_text('{"version":"1.2.0"}', encoding="utf-8")
+    (ws.updates_tmp_dir / "pending-update.json").write_text(
+        '{"version":"1.2.0"}', encoding="utf-8"
+    )
     (ws.updates_tmp_dir / "staged.zip").write_bytes(b"2" * 1024)
 
     prot = build_storage_protection(
@@ -328,15 +406,25 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
     by_id = {c["id"]: c for c in summary["categories"]}
 
     assert by_id["old_logs"]["files"] == 1
-    assert by_id["legacy_asr_cache"]["files"] == 3  # real12 signature + hash json + legacy_v2 hash json
+    assert (
+        by_id["legacy_asr_cache"]["files"] == 3
+    )  # real12 signature + hash json + legacy_v2 hash json
     assert by_id["llm_cache"]["files"] == 1
-    assert by_id["outputs"]["files"] == 3  # ONLY cleanable_out (latest.json + manifest.json + sample-a.srt)
+    assert (
+        by_id["outputs"]["files"] == 3
+    )  # ONLY cleanable_out (latest.json + manifest.json + sample-a.srt)
 
     clean_storage(
         ws,
         snap,
         prot,
-        categories=["old_logs", "legacy_asr_cache", "llm_cache", "outputs", "temp_and_uv"],
+        categories=[
+            "old_logs",
+            "legacy_asr_cache",
+            "llm_cache",
+            "outputs",
+            "temp_and_uv",
+        ],
         now=now,
     )
 
@@ -368,13 +456,17 @@ def test_storage_unknown_user_files_and_manifest_ownership_protection(tmp_path: 
     assert len(plans["outputs"].rules) == 1
     added_srt = toctou_out / "generations" / "gen-run1" / "sample-a-edited.srt"
     added_srt.write_text("added mid-cleanup", encoding="utf-8")
-    b, c, s = storage_mod._evaluate_plan(plans["outputs"], paths=ws, cutoff_ts=now, execute=True)
+    b, c, s = storage_mod._evaluate_plan(
+        plans["outputs"], paths=ws, cutoff_ts=now, execute=True
+    )
     assert b == 0 and c == 0 and s == 1
     assert added_srt.is_file()
     assert (toctou_out / "latest.json").is_file()
 
 
-def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Path) -> None:
+def test_unused_model_exact_whitelist_config_error_and_fail_closed(
+    tmp_path: Path,
+) -> None:
     ws = WorkspacePaths(tmp_path / "model_clean_ws")
     ws.ensure_runtime_dirs()
     snap = SettingsManager(ws).current()
@@ -454,7 +546,9 @@ def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Pat
 
     flat_hymt_empty_weights = ws.models_dir / "tencent-Hy-MT2-7B-GGUF"
     flat_hymt_empty_weights.mkdir(parents=True)
-    (flat_hymt_empty_weights / "notes.txt").write_text("no weights here", encoding="utf-8")
+    (flat_hymt_empty_weights / "notes.txt").write_text(
+        "no weights here", encoding="utf-8"
+    )
 
     # Official HF retired repo containing an extra non-HF `notes/sample-b.srt` (MUST BE PROTECTED!).
     hymt15_polluted_repo, _ = _create_hf_hub_revision(
@@ -464,7 +558,9 @@ def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Pat
         {"model.gguf": b"1" * 1000},
     )
     (hymt15_polluted_repo / "notes").mkdir(parents=True)
-    (hymt15_polluted_repo / "notes" / "sample-b.srt").write_text("user note", encoding="utf-8")
+    (hymt15_polluted_repo / "notes" / "sample-b.srt").write_text(
+        "user note", encoding="utf-8"
+    )
 
     flat_moss = ws.models_dir / "jaykwok-MOSS-Transcribe-Diarize-JA-NSFW-GGUF"
     flat_moss.mkdir(parents=True)
@@ -494,9 +590,18 @@ def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Pat
     assert "asr-managed:bbbb2222" not in obs_by_id
     assert f"asr-managed:aaaa1111/{active_mmproj_a.name}" not in obs_by_id
     assert not any("my-custom-notes" in k or "readme.txt" in k for k in obs_by_id)
-    assert "hub:jaykwok/Qwen3-ASR-1.7B-JA-Anime-Galgame-hf:1111111111111111111111111111111111111111" in obs_by_id
-    assert "hub:tencent/Hy-MT3-7B-GGUF:3333333333333333333333333333333333333333" in obs_by_id
-    assert "hub:tencent/Hy-MT3-7B-GGUF:2222222222222222222222222222222222222222" not in obs_by_id
+    assert (
+        "hub:jaykwok/Qwen3-ASR-1.7B-JA-Anime-Galgame-hf:1111111111111111111111111111111111111111"
+        in obs_by_id
+    )
+    assert (
+        "hub:tencent/Hy-MT3-7B-GGUF:3333333333333333333333333333333333333333"
+        in obs_by_id
+    )
+    assert (
+        "hub:tencent/Hy-MT3-7B-GGUF:2222222222222222222222222222222222222222"
+        not in obs_by_id
+    )
     assert not any("SakuraLLM" in k for k in obs_by_id)
     assert "flat:jaykwok-Qwen3-ASR-1.7B-JA-Anime-Galgame-hf" in obs_by_id
     assert "flat:jaykwok-MOSS-Transcribe-Diarize-JA-NSFW-GGUF" in obs_by_id
@@ -504,7 +609,9 @@ def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Pat
     assert "flat:tencent-Hy-MT2-7B-GGUF" not in obs_by_id
     assert not any("Hy-MT1.5" in k for k in obs_by_id)
 
-    res = clean_storage(ws, snap, prot, categories=[], model_item_ids=list(obs_by_id.keys()))
+    res = clean_storage(
+        ws, snap, prot, categories=[], model_item_ids=list(obs_by_id.keys())
+    )
     assert res["error"] == ""
     assert res["freed_bytes"] > 0
     assert not stale_model_a.exists()
@@ -515,7 +622,9 @@ def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Pat
     assert stranger_managed_file.is_file()
     assert not qwen_repo.exists()
     assert hymt_active_files["Hy-MT3-7B-Q4_K_M.gguf"].is_file()
-    assert not (hymt_repo / "snapshots" / "3333333333333333333333333333333333333333").exists()
+    assert not (
+        hymt_repo / "snapshots" / "3333333333333333333333333333333333333333"
+    ).exists()
     assert sakura_stranger_repo.is_dir()
     assert flat_sakura.is_dir()
     assert (flat_qwen_stranger / "sample-a.srt").is_file()
@@ -526,13 +635,17 @@ def test_unused_model_exact_whitelist_config_error_and_fail_closed(tmp_path: Pat
     assert (ws.runtime_llama_dir / "llama-server.exe").is_file()
 
     # Corrupt active ASR manifest also fails closed.
-    (ws.models_dir / ASR_MANIFEST_FILENAME).write_text("{corrupt-json", encoding="utf-8")
+    (ws.models_dir / ASR_MANIFEST_FILENAME).write_text(
+        "{corrupt-json", encoding="utf-8"
+    )
     prot_bad = build_storage_protection(ws, snap)
     assert prot_bad.model_protection_ok is False
     assert scan_storage(ws, snap, prot_bad)["obsolete_models"] == []
 
 
-def test_uv_cleanup_missing_failure_timeout_and_success(tmp_path: Path, monkeypatch: Any) -> None:
+def test_uv_cleanup_missing_failure_timeout_and_success(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
     ws = WorkspacePaths(tmp_path / "uv_clean_ws")
     ws.ensure_runtime_dirs()
     snap = SettingsManager(ws).current()
@@ -614,7 +727,9 @@ def test_workspace_exclusive_maintenance_blocks_peer_and_bootstrap_no_cache(
         lock_a.release(sweep_tmp=False)
 
     seen_cmds: list[list[str]] = []
-    monkeypatch.setattr(bootstrap, "find_or_bootstrap_uv", lambda *_a, **_kw: Path("uv.exe"))
+    monkeypatch.setattr(
+        bootstrap, "find_or_bootstrap_uv", lambda *_a, **_kw: Path("uv.exe")
+    )
     monkeypatch.setattr(bootstrap, "verify_venv_imports", lambda *_a, **_kw: (True, ""))
 
     class _Ok:

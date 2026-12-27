@@ -97,7 +97,9 @@ def normalize_style_text(raw: str) -> str:
 
 
 def normalize_term_text(raw: str) -> str:
-    return re.sub(r"\s+", " ", str(raw or "").replace("\r\n", "\n").replace("\r", "\n")).strip()
+    return re.sub(
+        r"\s+", " ", str(raw or "").replace("\r\n", "\n").replace("\r", "\n")
+    ).strip()
 
 
 def parse_glossary(raw: str) -> list[GlossaryEntry]:
@@ -123,7 +125,9 @@ def parse_glossary(raw: str) -> list[GlossaryEntry]:
             src_clean = src.strip()
             if src_clean and src_clean not in seen:
                 seen.add(src_clean)
-                entries.append(GlossaryEntry(source=src_clean, target=dst, is_auto=False))
+                entries.append(
+                    GlossaryEntry(source=src_clean, target=dst, is_auto=False)
+                )
     return entries
 
 
@@ -320,9 +324,7 @@ def build_batch_messages(
         context_chars=focus_context_chars,
     )
     focus_payload = (
-        focus_data
-        if focus_data["semantic_units"]
-        else {"items": focus_data["items"]}
+        focus_data if focus_data["semantic_units"] else {"items": focus_data["items"]}
     )
     focus_block = (
         "【聚焦上下文：semantic_units 先整体理解，context_only 不输出】\n"
@@ -410,7 +412,12 @@ def map_hymt_target_lang(target_lang: str) -> tuple[str, bool]:
         t in low for t in ("traditional", "zh-tw", "zh-hk", "zh-tr")
     ):
         return ("繁体中文", True)
-    if any(t in raw for t in ("中文", "简体")) or low in ("zh", "zh-cn", "zh-hans", "chinese"):
+    if any(t in raw for t in ("中文", "简体")) or low in (
+        "zh",
+        "zh-cn",
+        "zh-hans",
+        "chinese",
+    ):
         return ("中文", True)
     if low in ("english", "en", "en-us", "en-gb") or raw == "英语":
         return ("English", False)
@@ -483,9 +490,13 @@ def build_local_delimiter_messages(
             "Only output the translated result without any additional explanation.",
         ]
         if norm_style:
-            instr_lines.append(f"Note that the translation style must strictly conform to [{norm_style}].")
+            instr_lines.append(
+                f"Note that the translation style must strictly conform to [{norm_style}]."
+            )
         if has_dual:
-            instr_lines.append("Keep two-line `— ` simultaneous dialogue lines as two `— ` lines.")
+            instr_lines.append(
+                "Keep two-line `— ` simultaneous dialogue lines as two `— ` lines."
+            )
         parts.append("\n".join(instr_lines) + "\n\n" + joined)
 
     return [{"role": "user", "content": "\n\n".join(parts)}]
@@ -544,7 +555,11 @@ def build_local_single_messages(
         prev_chars = 0
         for k in range(cue_idx - 1, max(-1, cue_idx - radius - 1), -1):
             other = cues[k]
-            if has_times and "end" in other and (cur_start - float(other.get("end", 0.0))) > max_gap_s:
+            if (
+                has_times
+                and "end" in other
+                and (cur_start - float(other.get("end", 0.0))) > max_gap_s
+            ):
                 break
             txt = str(other.get("text", "")).strip()
             if prev_chars + len(txt) > 240:
@@ -559,7 +574,11 @@ def build_local_single_messages(
         next_chars = 0
         for k in range(cue_idx + 1, min(len(cues), cue_idx + radius + 1)):
             other = cues[k]
-            if has_times and "start" in other and (float(other.get("start", 0.0)) - cur_end) > max_gap_s:
+            if (
+                has_times
+                and "start" in other
+                and (float(other.get("start", 0.0)) - cur_end) > max_gap_s
+            ):
                 break
             txt = str(other.get("text", "")).strip()
             if next_chars + len(txt) > 240:
@@ -603,7 +622,9 @@ def build_local_single_messages(
         if has_dual:
             instr_lines.append("保留原有的两行 `— ` 双人对白格式。")
         if is_cont:
-            instr_lines.append("本条是长句切分后的片段，请按上下文只译出本片段对应的半句，不要补入相邻片段的内容。")
+            instr_lines.append(
+                "本条是长句切分后的片段，请按上下文只译出本片段对应的半句，不要补入相邻片段的内容。"
+            )
         if repair_hint:
             instr_lines.append(repair_hint)
         parts.append("\n".join(instr_lines))
@@ -633,11 +654,15 @@ def build_local_single_messages(
                 "Output ONLY the translated result without any additional explanation."
             ]
         if norm_style:
-            instr_lines.append(f"Note that the translation style must strictly conform to [{norm_style}].")
+            instr_lines.append(
+                f"Note that the translation style must strictly conform to [{norm_style}]."
+            )
         if has_dual:
             instr_lines.append("Keep the two-line `— ` simultaneous dialogue format.")
         if is_cont:
-            instr_lines.append("This line is a split clause fragment; translate only this clause without pulling in adjacent lines.")
+            instr_lines.append(
+                "This line is a split clause fragment; translate only this clause without pulling in adjacent lines."
+            )
         if repair_hint:
             instr_lines.append(repair_hint)
         parts.append("\n".join(instr_lines))

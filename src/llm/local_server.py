@@ -94,7 +94,9 @@ class LlamaServerManager:
         else:
             server_exe = (runtime_dir / server_name).resolve()
         if not server_exe.is_file():
-            raise AppError("LLAMACPP_MISSING", f"未找到 llama-server 可执行文件：{server_exe}")
+            raise AppError(
+                "LLAMACPP_MISSING", f"未找到 llama-server 可执行文件：{server_exe}"
+            )
 
         (model_path,) = resolve_gguf_files(
             self.paths,

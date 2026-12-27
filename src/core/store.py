@@ -49,10 +49,18 @@ def compute_output_srt_path(
     )
     is_srt_source = job_kind == "srt" or src.suffix.lower() == ".srt"
     base_stem = src.stem
-    if is_srt_source and base_stem.lower().endswith((".ja", ".en")) and len(base_stem) > 3:
+    if (
+        is_srt_source
+        and base_stem.lower().endswith((".ja", ".en"))
+        and len(base_stem) > 3
+    ):
         base_stem = base_stem[:-3]
 
-    suffix = (".en.srt" if source_language == "en" else ".ja.srt") if mode == "ja_only" else ".ass"
+    suffix = (
+        (".en.srt" if source_language == "en" else ".ja.srt")
+        if mode == "ja_only"
+        else ".ass"
+    )
     candidate = (target_dir / f"{base_stem}{suffix}").resolve()
     # Never overwrite an input `.srt` file in-place when translating it.
     if is_srt_source and str(candidate).lower() == str(src).lower():
@@ -68,7 +76,9 @@ def compute_output_srt_path(
     return candidate
 
 
-def compute_unique_output_srt_path(base_path: Path, reserved_norms: set[str] | None = None) -> Path:
+def compute_unique_output_srt_path(
+    base_path: Path, reserved_norms: set[str] | None = None
+) -> Path:
     """Return a non-existing, non-reserved numbered sibling path (e.g. `sample-a.1.srt`)."""
     resolved = Path(base_path).expanduser().resolve()
     reserved = reserved_norms if reserved_norms is not None else set()
@@ -110,7 +120,11 @@ def _redirect_away_from_protected(
     if mode == "bilingual":
         alt_suffixes = (".bilingual.ass", ".translated.ass")
     elif mode == "ja_only":
-        alt_suffixes = ((".en.out.srt", ".out.en.srt") if source_language == "en" else (".ja.out.srt", ".out.ja.srt"))
+        alt_suffixes = (
+            (".en.out.srt", ".out.en.srt")
+            if source_language == "en"
+            else (".ja.out.srt", ".out.ja.srt")
+        )
     else:
         alt_suffixes = (".zh.ass", ".translated.ass")
 
@@ -150,7 +164,9 @@ def plan_batch_outputs(
         raise ValueError(f"无效的已有字幕处理策略：{on_exists}")
 
     resolved_inputs = [Path(p).expanduser().resolve() for p in input_paths]
-    protected_inputs: set[str] = {str(p).lower() for p in (active_input_srt_norms or set())}
+    protected_inputs: set[str] = {
+        str(p).lower() for p in (active_input_srt_norms or set())
+    }
     for p in resolved_inputs:
         if p.suffix.lower() == ".srt":
             protected_inputs.add(str(p).lower())
@@ -201,7 +217,9 @@ def plan_batch_outputs(
             )
             continue
 
-        reason = "active" if norm in active_outs else ("batch" if in_claimed else "disk")
+        reason = (
+            "active" if norm in active_outs else ("batch" if in_claimed else "disk")
+        )
         if strategy == "skip":
             plans.append(
                 PlannedOutputItem(
@@ -257,7 +275,9 @@ def plan_batch_outputs(
 
 def make_job_id(video_path: Path, mode: str, output_srt_path: Path) -> str:
     return hashlib.blake2b(
-        f"{str(video_path).lower()}|{mode}|{str(output_srt_path).lower()}|{uuid.uuid4().hex}".encode("utf-8"),
+        f"{str(video_path).lower()}|{mode}|{str(output_srt_path).lower()}|{uuid.uuid4().hex}".encode(
+            "utf-8"
+        ),
         digest_size=8,
     ).hexdigest()
 
@@ -370,7 +390,10 @@ class JobStore:
                 """
             )
             with self._tx():
-                cols = {str(r["name"]) for r in self._conn.execute("PRAGMA table_info(jobs)")}
+                cols = {
+                    str(r["name"])
+                    for r in self._conn.execute("PRAGMA table_info(jobs)")
+                }
                 if "duration_s" not in cols:
                     self._conn.execute("ALTER TABLE jobs ADD COLUMN duration_s REAL")
                 if "recognition_mode" not in cols:
@@ -378,26 +401,41 @@ class JobStore:
                         "ALTER TABLE jobs ADD COLUMN recognition_mode TEXT NOT NULL DEFAULT 'ja'"
                     )
                 if "job_kind" not in cols:
-                    self._conn.execute("ALTER TABLE jobs ADD COLUMN job_kind TEXT NOT NULL DEFAULT 'video'")
+                    self._conn.execute(
+                        "ALTER TABLE jobs ADD COLUMN job_kind TEXT NOT NULL DEFAULT 'video'"
+                    )
                 if "source_generation_dir" not in cols:
-                    self._conn.execute("ALTER TABLE jobs ADD COLUMN source_generation_dir TEXT NOT NULL DEFAULT ''")
+                    self._conn.execute(
+                        "ALTER TABLE jobs ADD COLUMN source_generation_dir TEXT NOT NULL DEFAULT ''"
+                    )
                 if "explicit_output_srt" not in cols:
-                    self._conn.execute("ALTER TABLE jobs ADD COLUMN explicit_output_srt TEXT NOT NULL DEFAULT ''")
+                    self._conn.execute(
+                        "ALTER TABLE jobs ADD COLUMN explicit_output_srt TEXT NOT NULL DEFAULT ''"
+                    )
                 if "on_exists" not in cols:
-                    self._conn.execute("ALTER TABLE jobs ADD COLUMN on_exists TEXT NOT NULL DEFAULT 'overwrite'")
+                    self._conn.execute(
+                        "ALTER TABLE jobs ADD COLUMN on_exists TEXT NOT NULL DEFAULT 'overwrite'"
+                    )
                 if "queue_order" not in cols:
-                    self._conn.execute("ALTER TABLE jobs ADD COLUMN queue_order INTEGER NOT NULL DEFAULT 0")
+                    self._conn.execute(
+                        "ALTER TABLE jobs ADD COLUMN queue_order INTEGER NOT NULL DEFAULT 0"
+                    )
                     existing = self._conn.execute(
                         "SELECT job_id FROM jobs ORDER BY created_at ASC, rowid ASC"
                     ).fetchall()
                     self._conn.executemany(
                         "UPDATE jobs SET queue_order = ? WHERE job_id = ?",
-                        [(idx, str(r["job_id"])) for idx, r in enumerate(existing, start=1)],
+                        [
+                            (idx, str(r["job_id"]))
+                            for idx, r in enumerate(existing, start=1)
+                        ],
                     )
 
     def _advance_epoch(self) -> int:
         with self._tx():
-            row = self._conn.execute("SELECT int_val FROM meta WHERE key = 'epoch'").fetchone()
+            row = self._conn.execute(
+                "SELECT int_val FROM meta WHERE key = 'epoch'"
+            ).fetchone()
             prev = int(row["int_val"]) if row is not None else 0
             next_epoch = max(int(time.time() * 1000), prev + 1)
             self._conn.execute(
@@ -408,16 +446,24 @@ class JobStore:
             return next_epoch
 
     def _bump_revision_in_tx(self) -> int:
-        self._conn.execute("UPDATE meta SET int_val = int_val + 1 WHERE key = 'revision'")
-        row = self._conn.execute("SELECT int_val FROM meta WHERE key = 'revision'").fetchone()
+        self._conn.execute(
+            "UPDATE meta SET int_val = int_val + 1 WHERE key = 'revision'"
+        )
+        row = self._conn.execute(
+            "SELECT int_val FROM meta WHERE key = 'revision'"
+        ).fetchone()
         return int(row["int_val"])
 
     def _fetch_job_dict(self, job_id: str) -> dict[str, Any] | None:
-        row = self._conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        row = self._conn.execute(
+            "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
+        ).fetchone()
         return self._row_to_dict(row) if row is not None else None
 
     def _tombstone_ids(self, job_ids: list[str], rev: int, now: float) -> None:
-        self._conn.executemany("DELETE FROM jobs WHERE job_id = ?", [(jid,) for jid in job_ids])
+        self._conn.executemany(
+            "DELETE FROM jobs WHERE job_id = ?", [(jid,) for jid in job_ids]
+        )
         self._conn.executemany(
             "INSERT INTO tombstones(job_id, deleted_revision, deleted_at) VALUES (?, ?, ?) "
             "ON CONFLICT(job_id) DO UPDATE SET "
@@ -427,22 +473,30 @@ class JobStore:
 
     def current_revision(self) -> int:
         with self._lock:
-            row = self._conn.execute("SELECT int_val FROM meta WHERE key = 'revision'").fetchone()
+            row = self._conn.execute(
+                "SELECT int_val FROM meta WHERE key = 'revision'"
+            ).fetchone()
             return int(row["int_val"]) if row is not None else 0
 
     def _next_queue_order_in_tx(self) -> int:
-        row = self._conn.execute("SELECT COALESCE(MAX(queue_order), 0) AS m FROM jobs").fetchone()
+        row = self._conn.execute(
+            "SELECT COALESCE(MAX(queue_order), 0) AS m FROM jobs"
+        ).fetchone()
         return int(row["m"]) + 1 if row is not None else 1
 
     def _is_queue_paused_in_tx(self) -> bool:
         has_paused = (
-            self._conn.execute("SELECT 1 FROM jobs WHERE status = 'paused' LIMIT 1").fetchone()
+            self._conn.execute(
+                "SELECT 1 FROM jobs WHERE status = 'paused' LIMIT 1"
+            ).fetchone()
             is not None
         )
         if not has_paused:
             return False
         has_live = (
-            self._conn.execute("SELECT 1 FROM jobs WHERE status IN ('queued', 'running') LIMIT 1").fetchone()
+            self._conn.execute(
+                "SELECT 1 FROM jobs WHERE status IN ('queued', 'running') LIMIT 1"
+            ).fetchone()
             is not None
         )
         return not has_live
@@ -530,16 +584,23 @@ class JobStore:
                         str(active["video_path"]).lower() == str(vpath).lower()
                         and active["mode"] == req.mode
                         and active["target_lang"] == req.target_lang
-                        and str(active["job_kind"] or "video") == str(req.job_kind or "video")
-                        and str(active["source_generation_dir"] or "") == str(req.source_generation_dir or "")
-                        and str(active["recognition_mode"] or "ja") == req.recognition_mode
+                        and str(active["job_kind"] or "video")
+                        == str(req.job_kind or "video")
+                        and str(active["source_generation_dir"] or "")
+                        == str(req.source_generation_dir or "")
+                        and str(active["recognition_mode"] or "ja")
+                        == req.recognition_mode
                         and active["status"] != "cancelling"
                     )
                     if not same_spec:
-                        raise OutputConflictError(str(srt_path), existing_job_id=str(active["job_id"]))
+                        raise OutputConflictError(
+                            str(srt_path), existing_job_id=str(active["job_id"])
+                        )
                     reusable[srt_norm] = str(active["job_id"])
 
-            start_paused = self._is_queue_paused_in_tx() if paused is None else bool(paused)
+            start_paused = (
+                self._is_queue_paused_in_tx() if paused is None else bool(paused)
+            )
             init_status = "paused" if start_paused else "queued"
             init_label = "已暂停" if start_paused else "排队等待中"
             next_order = self._next_queue_order_in_tx()
@@ -579,8 +640,12 @@ class JobStore:
                         init_label,
                         str(req.job_kind or "video"),
                         str(req.source_generation_dir or "").strip(),
-                        str(srt_path) if str(req.explicit_output_srt or "").strip() else "",
-                        str(req.on_exists or "overwrite") if str(req.on_exists or "overwrite") in VALID_ON_EXISTS else "overwrite",
+                        str(srt_path)
+                        if str(req.explicit_output_srt or "").strip()
+                        else "",
+                        str(req.on_exists or "overwrite")
+                        if str(req.on_exists or "overwrite") in VALID_ON_EXISTS
+                        else "overwrite",
                         next_order,
                         now,
                         now,
@@ -719,7 +784,7 @@ class JobStore:
                         rel_parts = gen_path.relative_to(root_resolved).parts
                         if rel_parts:
                             protected.add(rel_parts[0])
-                except (OSError, ValueError):
+                except OSError, ValueError:
                     continue
         return protected
 
@@ -745,7 +810,9 @@ class JobStore:
                 (srt_norm,),
             ).fetchone()
             if active is not None:
-                raise OutputConflictError(str(srt_path), existing_job_id=str(active["job_id"]))
+                raise OutputConflictError(
+                    str(srt_path), existing_job_id=str(active["job_id"])
+                )
             jid = make_job_id(vpath, req.mode, srt_path)
             rev = self._bump_revision_in_tx()
             now = time.time()
@@ -773,7 +840,9 @@ class JobStore:
                     str(req.job_kind or "video"),
                     str(req.source_generation_dir or "").strip(),
                     str(srt_path) if explicit else "",
-                    str(req.on_exists or "overwrite") if str(req.on_exists or "overwrite") in VALID_ON_EXISTS else "overwrite",
+                    str(req.on_exists or "overwrite")
+                    if str(req.on_exists or "overwrite") in VALID_ON_EXISTS
+                    else "overwrite",
                     next_order,
                     now,
                     now,
@@ -810,7 +879,9 @@ class JobStore:
             ).fetchall()
             running_ids = [str(r["job_id"]) for r in running_rows]
             queued_cnt = int(
-                self._conn.execute("SELECT COUNT(*) FROM jobs WHERE status = 'queued'").fetchone()[0]
+                self._conn.execute(
+                    "SELECT COUNT(*) FROM jobs WHERE status = 'queued'"
+                ).fetchone()[0]
             )
             if queued_cnt == 0:
                 return (running_ids, 0, self.current_revision())
@@ -827,7 +898,9 @@ class JobStore:
         """Transition all `paused` jobs back to `queued` while preserving their `queue_order`."""
         with self._tx():
             paused_cnt = int(
-                self._conn.execute("SELECT COUNT(*) FROM jobs WHERE status = 'paused'").fetchone()[0]
+                self._conn.execute(
+                    "SELECT COUNT(*) FROM jobs WHERE status = 'paused'"
+                ).fetchone()[0]
             )
             if paused_cnt == 0:
                 return (0, self.current_revision())
@@ -866,7 +939,9 @@ class JobStore:
 
     def start_run(self, job_id: str) -> dict[str, Any] | None:
         with self._tx():
-            row = self._conn.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT status FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
             if row is None or row["status"] != "queued":
                 return None
             rev = self._bump_revision_in_tx()
@@ -891,9 +966,15 @@ class JobStore:
     ) -> int | None:
         with self._tx():
             row = self._conn.execute(
-                "SELECT run_id, status, progress_pct FROM jobs WHERE job_id = ?", (job_id,)
+                "SELECT run_id, status, progress_pct FROM jobs WHERE job_id = ?",
+                (job_id,),
             ).fetchone()
-            if row is None or row["run_id"] != run_id or row["status"] in TERMINAL_STATUSES or row["status"] == "paused":
+            if (
+                row is None
+                or row["run_id"] != run_id
+                or row["status"] in TERMINAL_STATUSES
+                or row["status"] == "paused"
+            ):
                 return None
             rev = self._bump_revision_in_tx()
             now = time.time()
@@ -909,14 +990,26 @@ class JobStore:
                     "UPDATE jobs SET stage = ?, stage_label = ?, progress_pct = ?, "
                     "done_units = ?, total_units = ?, updated_at = ?, revision = ? "
                     "WHERE job_id = ? AND run_id = ?",
-                    (stage, stage_label, clamped_pct, int(done_units), int(total_units), now, rev, job_id, run_id),
+                    (
+                        stage,
+                        stage_label,
+                        clamped_pct,
+                        int(done_units),
+                        int(total_units),
+                        now,
+                        rev,
+                        job_id,
+                        run_id,
+                    ),
                 )
             return rev
 
     def request_cancel(self, job_id: str) -> tuple[str, dict[str, Any] | None]:
         """Mark queued job cancelled immediately or active running job as cancelling."""
         with self._tx():
-            row = self._conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
             if row is None:
                 return ("missing", None)
             status = str(row["status"])
@@ -954,7 +1047,8 @@ class JobStore:
     ) -> dict[str, Any] | None:
         with self._tx():
             row = self._conn.execute(
-                "SELECT run_id, status, progress_pct, queue_order FROM jobs WHERE job_id = ?", (job_id,)
+                "SELECT run_id, status, progress_pct, queue_order FROM jobs WHERE job_id = ?",
+                (job_id,),
             ).fetchone()
             if row is None or row["run_id"] != run_id:
                 return None
@@ -973,7 +1067,11 @@ class JobStore:
                 ).fetchone()
                 if min_row is not None and min_row["m"] is not None:
                     next_order = min(next_order, int(min_row["m"]) - 1)
-            resolved_out = str(Path(output_srt_path).expanduser().resolve()) if str(output_srt_path or "").strip() else ""
+            resolved_out = (
+                str(Path(output_srt_path).expanduser().resolve())
+                if str(output_srt_path or "").strip()
+                else ""
+            )
             resolved_out_norm = resolved_out.lower() if resolved_out else ""
             self._conn.execute(
                 "UPDATE jobs SET status = ?, stage = ?, stage_label = ?, progress_pct = ?, "
@@ -1022,7 +1120,9 @@ class JobStore:
         paused: bool | None = False,
     ) -> dict[str, Any] | None:
         with self._tx():
-            row = self._conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
             if row is None:
                 return None
             if row["status"] in ACTIVE_STATUSES:
@@ -1032,7 +1132,11 @@ class JobStore:
             job_kind = str(row["job_kind"] or "video")
             is_export_retry = row["status"] == "export_failed"
             eff_lang = str(row["target_lang"]) if is_export_retry else target_lang
-            source_language = "en" if str(row["output_srt_path"] or "").lower().endswith(".en.srt") else "ja"
+            source_language = (
+                "en"
+                if str(row["output_srt_path"] or "").lower().endswith(".en.srt")
+                else "ja"
+            )
             new_srt = (
                 Path(explicit_out).expanduser().resolve()
                 if explicit_out
@@ -1057,9 +1161,13 @@ class JobStore:
                 (new_srt_norm, job_id),
             ).fetchone()
             if conflict is not None:
-                raise OutputConflictError(str(new_srt), existing_job_id=str(conflict["job_id"]))
+                raise OutputConflictError(
+                    str(new_srt), existing_job_id=str(conflict["job_id"])
+                )
 
-            start_paused = self._is_queue_paused_in_tx() if paused is None else bool(paused)
+            start_paused = (
+                self._is_queue_paused_in_tx() if paused is None else bool(paused)
+            )
             init_status = "paused" if start_paused else "queued"
             init_label = "已暂停" if start_paused else "排队等待中"
             next_order = self._next_queue_order_in_tx()
@@ -1093,7 +1201,9 @@ class JobStore:
 
     def delete_job(self, job_id: str) -> tuple[bool, int]:
         with self._tx():
-            row = self._conn.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            row = self._conn.execute(
+                "SELECT status FROM jobs WHERE job_id = ?", (job_id,)
+            ).fetchone()
             if row is None:
                 return (False, self.current_revision())
             if row["status"] in ACTIVE_STATUSES:
@@ -1120,7 +1230,9 @@ class JobStore:
         gen_dir = str(row["generation_dir"])
         generation_id = Path(gen_dir).name if gen_dir.strip() else ""
         if status == "done" and gen_dir:
-            archive_available, archive_has_translation = peek_generation_archive(gen_dir)
+            archive_available, archive_has_translation = peek_generation_archive(
+                gen_dir
+            )
         else:
             archive_available, archive_has_translation = (False, False)
         return {
@@ -1143,7 +1255,9 @@ class JobStore:
             "done_units": int(row["done_units"]),
             "total_units": int(row["total_units"]),
             "subtitle_cue_count": row["subtitle_cue_count"],
-            "duration_s": round(float(row["duration_s"]), 2) if row["duration_s"] is not None else None,
+            "duration_s": round(float(row["duration_s"]), 2)
+            if row["duration_s"] is not None
+            else None,
             "error_code": str(row["error_code"]),
             "error": str(row["error_message"]),
             "generation_dir": gen_dir,

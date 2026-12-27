@@ -40,7 +40,9 @@ def validate_local_request(
     headers: list[tuple[bytes, bytes]],
 ) -> str | None:
     """Return error reason string if request fails loopback Host/Origin/Sec-Fetch-Site checks."""
-    host_values = [v.decode("latin-1").strip() for k, v in headers if k.lower() == b"host"]
+    host_values = [
+        v.decode("latin-1").strip() for k, v in headers if k.lower() == b"host"
+    ]
     if len(host_values) != 1:
         return "Invalid or duplicate Host header"
     req_host = extract_hostname(host_values[0], is_url=False)
@@ -51,7 +53,9 @@ def validate_local_request(
     if not is_api_or_mutating:
         return None
 
-    origin_values = [v.decode("latin-1").strip() for k, v in headers if k.lower() == b"origin"]
+    origin_values = [
+        v.decode("latin-1").strip() for k, v in headers if k.lower() == b"origin"
+    ]
     for origin in origin_values:
         origin_host = extract_hostname(origin, is_url=True)
         if origin_host not in {"127.0.0.1", "localhost", "::1"}:
@@ -91,7 +95,12 @@ def build_player_launch_command(
     if not exe or not sub:
         return None
     name = Path(exe.replace("\\", "/")).name.lower()
-    if name in {"potplayermini64.exe", "potplayermini.exe", "potplayer64.exe", "potplayer.exe"}:
+    if name in {
+        "potplayermini64.exe",
+        "potplayermini.exe",
+        "potplayer64.exe",
+        "potplayer.exe",
+    }:
         return [exe, video_path, f"/sub={sub}"]
     if name in {"mpv.exe", "mpv"}:
         return [exe, video_path, f"--sub-file={sub}"]
@@ -112,7 +121,9 @@ def _discover_windows_associated_player(ext: str) -> str | None:
 
         with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, ext) as k:
             prog_id, _ = winreg.QueryValueEx(k, "")
-        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{prog_id}\shell\open\command") as k:
+        with winreg.OpenKey(
+            winreg.HKEY_CLASSES_ROOT, rf"{prog_id}\shell\open\command"
+        ) as k:
             cmd_str, _ = winreg.QueryValueEx(k, "")
         cleaned = str(cmd_str).strip()
         if cleaned.startswith('"'):
@@ -130,11 +141,17 @@ def open_video_with_subtitle(video_path: Path, subtitle_path: Path | None) -> No
     vpath = Path(video_path).resolve()
     if not vpath.is_file():
         raise FileNotFoundError(f"视频文件不存在：{vpath}")
-    spath = Path(subtitle_path).resolve() if subtitle_path and Path(subtitle_path).is_file() else None
+    spath = (
+        Path(subtitle_path).resolve()
+        if subtitle_path and Path(subtitle_path).is_file()
+        else None
+    )
 
     if os.name == "nt":
         player = _discover_windows_associated_player(vpath.suffix or ".mp4")
-        cmd = build_player_launch_command(player, str(vpath), str(spath) if spath else None)
+        cmd = build_player_launch_command(
+            player, str(vpath), str(spath) if spath else None
+        )
         if cmd is not None:
             subprocess.Popen(cmd, close_fds=True)
             return
@@ -161,7 +178,9 @@ def reveal_in_folder(target_path: Path) -> None:
     subprocess.Popen(["xdg-open", str(folder)], close_fds=True)
 
 
-def scan_video_folder(folder: Path, *, max_depth: int = 4, limit: int = 500) -> list[str]:
+def scan_video_folder(
+    folder: Path, *, max_depth: int = 4, limit: int = 500
+) -> list[str]:
     root = Path(folder).expanduser().resolve()
     if not root.is_dir():
         raise FileNotFoundError(f"文件夹不存在：{root}")
@@ -180,7 +199,13 @@ def scan_video_folder(folder: Path, *, max_depth: int = 4, limit: int = 500) -> 
             if entry.name.startswith("."):
                 continue
             if entry.is_dir():
-                if entry.name.upper() in {"BACKUP", "CLIPINF", "PLAYLIST", "META", "AUXDATA"}:
+                if entry.name.upper() in {
+                    "BACKUP",
+                    "CLIPINF",
+                    "PLAYLIST",
+                    "META",
+                    "AUXDATA",
+                }:
                     continue
                 _walk(entry, depth + 1)
             elif entry.is_file() and entry.suffix.lower() in VIDEO_EXTENSIONS:

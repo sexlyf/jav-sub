@@ -81,7 +81,9 @@ def _cache_model_identity(
     host = (parsed.hostname or "").lower()
     if parsed.port is not None:
         host = f"{host}:{parsed.port}"
-    endpoint = f"{parsed.scheme.lower()}://{host}{parsed.path.rstrip('/')}" if host else ""
+    endpoint = (
+        f"{parsed.scheme.lower()}://{host}{parsed.path.rstrip('/')}" if host else ""
+    )
     model_name = str(snapshot.get("LLM_MODEL_NAME"))
     return f"{endpoint}|{model_name}" if endpoint else model_name
 
@@ -117,10 +119,16 @@ def plan_translation_batches(
                     gap = float(curr_cue["start"]) - float(prev_cue["end"])
                     if gap > max_gap_s:
                         scene_break = True
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     pass
-        if curr and not must_keep_connected and (
-            scene_break or len(curr) >= max_items or (curr_chars + ja_len > max_source_chars)
+        if (
+            curr
+            and not must_keep_connected
+            and (
+                scene_break
+                or len(curr) >= max_items
+                or (curr_chars + ja_len > max_source_chars)
+            )
         ):
             batches.append(curr)
             curr = []
@@ -175,7 +183,9 @@ class SubtitleTranslator:
             term_female=term_female_raw,
         )
 
-        def _open_cache(mid: str) -> tuple[FilmTranslationCache, dict[int, str], list[int]]:
+        def _open_cache(
+            mid: str,
+        ) -> tuple[FilmTranslationCache, dict[int, str], list[int]]:
             fkey = build_film_cache_key(
                 cues,
                 backend=backend,
@@ -218,7 +228,10 @@ class SubtitleTranslator:
                         snapshot, cancel_event=cancel_event
                     )
                     actual_model_id = _cache_model_identity(
-                        self.paths, backend, snapshot, resolved_model_path=endpoint.model_path
+                        self.paths,
+                        backend,
+                        snapshot,
+                        resolved_model_path=endpoint.model_path,
                     )
                     if actual_model_id != model_id:
                         cache, translations, pending_ids = _open_cache(actual_model_id)
@@ -235,8 +248,12 @@ class SubtitleTranslator:
                         glossary_entries=glossary_entries,
                         local_base_url=endpoint.base_url,
                         workers=max(1, endpoint.plan.parallel),
-                        batch_size=int(snapshot.get("LLAMACPP_TRANSLATION_BATCH_SIZE", 12)),
-                        max_source_chars=int(snapshot.get("LLAMACPP_BATCH_MAX_SOURCE_CHARS", 1200)),
+                        batch_size=int(
+                            snapshot.get("LLAMACPP_TRANSLATION_BATCH_SIZE", 12)
+                        ),
+                        max_source_chars=int(
+                            snapshot.get("LLAMACPP_BATCH_MAX_SOURCE_CHARS", 1200)
+                        ),
                         ctx_per_slot=endpoint.plan.ctx_per_slot,
                         cancel_event=cancel_event,
                         on_stage=on_stage,
@@ -260,7 +277,9 @@ class SubtitleTranslator:
                 glossary_entries=glossary_entries,
                 workers=max(1, min(64, cfg_workers)),
                 batch_size=int(snapshot.get("TRANSLATION_BATCH_SIZE", 200)),
-                max_source_chars=int(snapshot.get("TRANSLATION_BATCH_MAX_SOURCE_CHARS", 6000)),
+                max_source_chars=int(
+                    snapshot.get("TRANSLATION_BATCH_MAX_SOURCE_CHARS", 6000)
+                ),
                 focus_radius=6,
                 focus_context_chars=4000,
                 cancel_event=cancel_event,
@@ -337,7 +356,11 @@ class SubtitleTranslator:
                     eff_ctx = (
                         0
                         if eff_radius == 0
-                        else (min(cur_ctx, 800) if (is_single and prev_truncated) else cur_ctx)
+                        else (
+                            min(cur_ctx, 800)
+                            if (is_single and prev_truncated)
+                            else cur_ctx
+                        )
                     )
                     messages = build_batch_messages(
                         source_ctx,
@@ -374,7 +397,7 @@ class SubtitleTranslator:
                             stack.append((missing, cur_radius, cur_ctx))
                         resolved = True
                         break
-                    except (JobCancelledError, AppError):
+                    except JobCancelledError, AppError:
                         raise
                     except (ResponseTruncatedError, FormatRetryError) as exc:
                         last_err = exc
@@ -453,7 +476,11 @@ class SubtitleTranslator:
                     prev = translations.get(idx, "")
                     ja_src = str(cues[idx].get("text", ""))
                     # Guard: never overwrite a non-echo translation with a source echo.
-                    if prev and not is_source_echo(ja_src, prev) and is_source_echo(ja_src, cand):
+                    if (
+                        prev
+                        and not is_source_echo(ja_src, prev)
+                        and is_source_echo(ja_src, cand)
+                    ):
                         continue
                     accepted[idx] = cand
                 if accepted:
@@ -482,7 +509,12 @@ class SubtitleTranslator:
                     )
                 )
             ]
-            if still_kana_or_echo and target_lang.strip() in ("简体中文", "繁體中文", "繁体中文", "English"):
+            if still_kana_or_echo and target_lang.strip() in (
+                "简体中文",
+                "繁體中文",
+                "繁体中文",
+                "English",
+            ):
                 try:
                     stage2 = _translate_span(
                         still_kana_or_echo,
@@ -495,9 +527,13 @@ class SubtitleTranslator:
                 except AppError as exc:
                     if exc.code != "TRANSLATION_FAILED":
                         raise
-                    logger.warning("Repair stage 2 warning on %s: %s", still_kana_or_echo, exc)
+                    logger.warning(
+                        "Repair stage 2 warning on %s: %s", still_kana_or_echo, exc
+                    )
                 except Exception as exc:
-                    logger.warning("Repair stage 2 warning on %s: %s", still_kana_or_echo, exc)
+                    logger.warning(
+                        "Repair stage 2 warning on %s: %s", still_kana_or_echo, exc
+                    )
 
             repaired_done += len(r_batch)
             if on_stage is not None:
@@ -535,7 +571,9 @@ class SubtitleTranslator:
         target_lang = snapshot.target_lang
         style_raw = snapshot.translation_style
         _official_lang, use_zh = map_hymt_target_lang(target_lang)
-        allow_no_kana_grammar = is_chinese_target(target_lang) or target_lang.strip().lower() in (
+        allow_no_kana_grammar = is_chinese_target(
+            target_lang
+        ) or target_lang.strip().lower() in (
             "english",
             "en",
         )
@@ -600,7 +638,7 @@ class SubtitleTranslator:
                         on_cancelled=self.local_server.mark_retiring_after_cancel,
                     )
                     return parse_local_single_reply(raw)
-                except (JobCancelledError, AppError):
+                except JobCancelledError, AppError:
                     raise
                 except (ResponseTruncatedError, FormatRetryError) as exc:
                     last_err = exc
@@ -639,7 +677,7 @@ class SubtitleTranslator:
                         on_cancelled=self.local_server.mark_retiring_after_cancel,
                     )
                     return parse_local_delimiter_reply(raw, batch_ids)
-                except (JobCancelledError, AppError):
+                except JobCancelledError, AppError:
                     raise
                 except (ResponseTruncatedError, FormatRetryError) as exc:
                     logger.info(
@@ -706,10 +744,16 @@ class SubtitleTranslator:
                 raise JobCancelledError("任务已取消")
             ja_src = str(cues[idx].get("text", ""))
             try:
-                cand = _translate_single(idx, forbid_kana=False, repair_hint=stage1_hint)
+                cand = _translate_single(
+                    idx, forbid_kana=False, repair_hint=stage1_hint
+                )
                 with state_lock:
                     prev = translations.get(idx, "")
-                    keep = not (prev and not is_source_echo(ja_src, prev) and is_source_echo(ja_src, cand))
+                    keep = not (
+                        prev
+                        and not is_source_echo(ja_src, prev)
+                        and is_source_echo(ja_src, cand)
+                    )
                     if keep:
                         translations[idx] = cand
                 if keep:
@@ -736,7 +780,9 @@ class SubtitleTranslator:
             )
             if still_bad and allow_no_kana_grammar:
                 try:
-                    cand2 = _translate_single(idx, forbid_kana=True, repair_hint=stage2_hint)
+                    cand2 = _translate_single(
+                        idx, forbid_kana=True, repair_hint=stage2_hint
+                    )
                     with state_lock:
                         translations[idx] = cand2
                     cache.update_many({idx: cand2})
@@ -745,9 +791,13 @@ class SubtitleTranslator:
                 except AppError as exc:
                     if exc.code != "TRANSLATION_FAILED":
                         raise
-                    logger.warning("Local repair stage 2 warning on cue %d: %s", idx, exc)
+                    logger.warning(
+                        "Local repair stage 2 warning on cue %d: %s", idx, exc
+                    )
                 except Exception as exc:
-                    logger.warning("Local repair stage 2 warning on cue %d: %s", idx, exc)
+                    logger.warning(
+                        "Local repair stage 2 warning on cue %d: %s", idx, exc
+                    )
 
             with state_lock:
                 repaired_done += 1

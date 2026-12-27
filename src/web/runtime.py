@@ -71,7 +71,11 @@ class WebRuntime:
                 AppEvent(kind="gpu", extra={"gpu": snap})
             )
         )
-        peer_probe = instance_lock if instance_lock is not None else WorkspaceInstanceLock(self.paths)
+        peer_probe = (
+            instance_lock
+            if instance_lock is not None
+            else WorkspaceInstanceLock(self.paths)
+        )
         self.store = JobStore(
             self.paths.web_db_path,
             recover_interrupted=peer_probe.active_peer_count() == 0,
@@ -162,7 +166,9 @@ class WebRuntime:
         try:
             self.preserved_job_ids = self.store.failed_job_ids()
         except Exception:
-            logger.warning("Failed to snapshot preserved job IDs before store close", exc_info=True)
+            logger.warning(
+                "Failed to snapshot preserved job IDs before store close", exc_info=True
+            )
         self.store.close()
 
     def is_pausing(self) -> bool:
@@ -184,20 +190,32 @@ class WebRuntime:
             return (False, "正在清理存储空间，请等待完成后再更新。")
         if self.store.has_active_jobs():
             return (False, "队列中仍有未结束的任务，请完成或取消后再更新。")
-        if self.instance_lock is not None and self.instance_lock.active_peer_count() > 0:
-            return (False, "同目录下还有其他正在运行的 jav-sub 窗口，请先关闭后再升级。")
+        if (
+            self.instance_lock is not None
+            and self.instance_lock.active_peer_count() > 0
+        ):
+            return (
+                False,
+                "同目录下还有其他正在运行的 jav-sub 窗口，请先关闭后再升级。",
+            )
         return (True, "")
 
     def start_software_update(self) -> dict[str, Any]:
         with self._queue_cv:
             if self._storage_cleaning:
-                raise AppError("STORAGE_CLEANUP_IN_PROGRESS", "正在清理存储空间，请等待完成后再更新。")
+                raise AppError(
+                    "STORAGE_CLEANUP_IN_PROGRESS",
+                    "正在清理存储空间，请等待完成后再更新。",
+                )
             return self.updater.start_upgrade()
 
     def start_model_update(self) -> dict[str, Any]:
         with self._queue_cv:
             if self._storage_cleaning:
-                raise AppError("STORAGE_CLEANUP_IN_PROGRESS", "正在清理存储空间，请等待完成后再更新。")
+                raise AppError(
+                    "STORAGE_CLEANUP_IN_PROGRESS",
+                    "正在清理存储空间，请等待完成后再更新。",
+                )
             return self.model_updater.start_update()
 
     def _dispatch_loop(self) -> None:
@@ -211,7 +229,10 @@ class WebRuntime:
                 try:
                     claimed = self.store.claim_next_queued_job()
                 except Exception:
-                    logger.warning("Failed to claim next queued job; retrying shortly", exc_info=True)
+                    logger.warning(
+                        "Failed to claim next queued job; retrying shortly",
+                        exc_info=True,
+                    )
                     self._queue_cv.wait(timeout=1.0)
                     continue
                 if claimed is None:
@@ -252,26 +273,44 @@ class WebRuntime:
                         try:
                             resumed_count, resumed_rev = self.store.resume_all()
                         except Exception:
-                            logger.warning("Failed to execute deferred resume_all", exc_info=True)
+                            logger.warning(
+                                "Failed to execute deferred resume_all", exc_info=True
+                            )
                         self._queue_cv.notify_all()
                 if was_paused and not should_resume:
                     try:
                         self.runner.asr_worker.shutdown()
                     except Exception:
-                        logger.debug("ASR worker shutdown during pause ignored", exc_info=True)
+                        logger.debug(
+                            "ASR worker shutdown during pause ignored", exc_info=True
+                        )
                 if resumed_count > 0:
                     self._publish_queue_resync(resumed_rev, stage="resumed_all")
 
     def submit_jobs(self, requests: list[NewJobRequest]) -> tuple[list[str], int]:
         with self._queue_cv:
             if self._storage_cleaning:
-                raise AppError("STORAGE_CLEANUP_IN_PROGRESS", "正在清理存储空间，请等待完成后再提交任务。")
+                raise AppError(
+                    "STORAGE_CLEANUP_IN_PROGRESS",
+                    "正在清理存储空间，请等待完成后再提交任务。",
+                )
             if self.updater.is_updating():
-                raise AppError("UPDATE_IN_PROGRESS", "正在下载或准备版本升级，暂时无法提交新任务。")
+                raise AppError(
+                    "UPDATE_IN_PROGRESS", "正在下载或准备版本升级，暂时无法提交新任务。"
+                )
             if self.model_updater.is_updating():
-                raise AppError("MODEL_UPDATE_IN_PROGRESS", "正在更新语音识别模型，请等待完成后再提交任务。")
-            force_paused: bool | None = True if (self._pausing_job_ids and not self._resume_after_pause) else None
-            all_ids, new_ids, rev = self.store.submit_batch(requests, paused=force_paused)
+                raise AppError(
+                    "MODEL_UPDATE_IN_PROGRESS",
+                    "正在更新语音识别模型，请等待完成后再提交任务。",
+                )
+            force_paused: bool | None = (
+                True
+                if (self._pausing_job_ids and not self._resume_after_pause)
+                else None
+            )
+            all_ids, new_ids, rev = self.store.submit_batch(
+                requests, paused=force_paused
+            )
             if new_ids:
                 self._queue_cv.notify_all()
         for jid in new_ids:
@@ -354,7 +393,10 @@ class WebRuntime:
         resolved_inputs = [Path(raw_p).expanduser().resolve() for raw_p in input_paths]
         for p in resolved_inputs:
             if p.suffix.lower() in SUBTITLE_EXTENSIONS and mode == "ja_only":
-                raise AppError("INVALID_MODE", "导入日文 SRT 仅支持翻译导出（译文或双语模式），无法选择仅日文。")
+                raise AppError(
+                    "INVALID_MODE",
+                    "导入日文 SRT 仅支持翻译导出（译文或双语模式），无法选择仅日文。",
+                )
 
         source_language = "en" if recognition_mode == "en" else "ja"
         plans = plan_batch_outputs(
@@ -420,7 +462,9 @@ class WebRuntime:
                 self._archive_reads_inflight = max(0, self._archive_reads_inflight - 1)
                 self._queue_cv.notify_all()
 
-    def get_job_subtitles(self, job_id: str) -> tuple[dict[str, Any] | None, bool, int, int]:
+    def get_job_subtitles(
+        self, job_id: str
+    ) -> tuple[dict[str, Any] | None, bool, int, int]:
         """Return verified structured bilingual subtitles for a completed job."""
         with self._archive_read_guard("正在清理存储空间，请等待完成后再读取归档字幕。"):
             job, is_tomb, epoch, rev = self.store.get_job(job_id)
@@ -430,11 +474,17 @@ class WebRuntime:
                 raise AppError("JOB_NOT_DONE", "仅已完成的任务支持读取结构化字幕。")
             gen_str = str(job.get("generation_dir") or "").strip()
             if not gen_str:
-                raise AppError("CORRUPT_GENERATION", "该任务未关联内部归档，无法读取结构化字幕。")
+                raise AppError(
+                    "CORRUPT_GENERATION", "该任务未关联内部归档，无法读取结构化字幕。"
+                )
 
             gen_dir = Path(gen_str)
             manifest, archive = load_verified_bilingual_archive(gen_dir)
-            meta = archive.get("metadata") if isinstance(archive.get("metadata"), dict) else {}
+            meta = (
+                archive.get("metadata")
+                if isinstance(archive.get("metadata"), dict)
+                else {}
+            )
             raw_cues = archive.get("cues") or []
             cues: list[dict[str, Any]] = []
             for idx, rec in enumerate(raw_cues):
@@ -452,7 +502,9 @@ class WebRuntime:
                     start_s = float(raw_start)
                     end_s = float(raw_end)
                 except (TypeError, ValueError, OverflowError) as exc:
-                    raise AppError("CORRUPT_GENERATION", "归档字幕时间轴格式损坏。") from exc
+                    raise AppError(
+                        "CORRUPT_GENERATION", "归档字幕时间轴格式损坏。"
+                    ) from exc
                 if not (math.isfinite(start_s) and math.isfinite(end_s)):
                     raise AppError("CORRUPT_GENERATION", "归档字幕时间轴包含无效数值。")
                 cues.append(
@@ -474,7 +526,9 @@ class WebRuntime:
                     raise AppError("CORRUPT_GENERATION", "归档降级区间元数据格式损坏。")
                 for item in raw_degraded:
                     if not isinstance(item, dict):
-                        raise AppError("CORRUPT_GENERATION", "归档降级区间条目格式损坏。")
+                        raise AppError(
+                            "CORRUPT_GENERATION", "归档降级区间条目格式损坏。"
+                        )
                     d_start = item.get("start")
                     d_end = item.get("end")
                     d_reason = item.get("reason")
@@ -485,14 +539,24 @@ class WebRuntime:
                         or not isinstance(d_empty, bool)
                         or d_reason not in ("loop_detected", "truncated_at_cap")
                     ):
-                        raise AppError("CORRUPT_GENERATION", "归档降级区间条目类型或枚举无效。")
+                        raise AppError(
+                            "CORRUPT_GENERATION", "归档降级区间条目类型或枚举无效。"
+                        )
                     try:
                         ds = float(d_start)
                         de = float(d_end)
                     except (TypeError, ValueError, OverflowError) as exc:
-                        raise AppError("CORRUPT_GENERATION", "归档降级区间时间轴格式损坏。") from exc
-                    if not (math.isfinite(ds) and math.isfinite(de)) or ds < 0.0 or de <= ds:
-                        raise AppError("CORRUPT_GENERATION", "归档降级区间时间轴范围无效。")
+                        raise AppError(
+                            "CORRUPT_GENERATION", "归档降级区间时间轴格式损坏。"
+                        ) from exc
+                    if (
+                        not (math.isfinite(ds) and math.isfinite(de))
+                        or ds < 0.0
+                        or de <= ds
+                    ):
+                        raise AppError(
+                            "CORRUPT_GENERATION", "归档降级区间时间轴范围无效。"
+                        )
                     asr_degraded_ranges.append(
                         {
                             "start": ds,
@@ -544,7 +608,9 @@ class WebRuntime:
                 raise AppError("JOB_NOT_DONE", "仅已完成的任务支持从归档重新导出字幕。")
             gen_str = str(job.get("generation_dir") or "").strip()
             if not gen_str:
-                raise AppError("CORRUPT_GENERATION", "该任务未关联内部归档，无法重新导出。")
+                raise AppError(
+                    "CORRUPT_GENERATION", "该任务未关联内部归档，无法重新导出。"
+                )
 
             out_dir_clean = str(output_dir or "").strip()
             if out_dir_clean:
@@ -557,9 +623,15 @@ class WebRuntime:
             orig_mode = str(job["mode"])
             orig_lang = str(job.get("target_lang") or "简体中文")
             orig_kind = str(job.get("job_kind") or "video")
-            is_srt_src = orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
+            is_srt_src = (
+                orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
+            )
             _, source_archive = load_verified_bilingual_archive(Path(gen_str))
-            source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
+            source_meta = (
+                source_archive.get("metadata")
+                if isinstance(source_archive.get("metadata"), dict)
+                else {}
+            )
             source_language = str(source_meta.get("source_language") or "ja")
 
             protected_inputs = self.store.active_input_srt_norms()
@@ -576,9 +648,15 @@ class WebRuntime:
                     source_language=source_language,
                 )
                 export_policy = "rename"
-            elif (
-                orig_out.suffix.lower() == (".srt" if mode == "ja_only" else ".ass")
-                and (mode == orig_mode or (not is_srt_src and mode in ("zh", "bilingual") and orig_mode in ("zh", "bilingual")))
+            elif orig_out.suffix.lower() == (
+                ".srt" if mode == "ja_only" else ".ass"
+            ) and (
+                mode == orig_mode
+                or (
+                    not is_srt_src
+                    and mode in ("zh", "bilingual")
+                    and orig_mode in ("zh", "bilingual")
+                )
             ):
                 target_srt = orig_out
                 export_policy = "overwrite"
@@ -591,7 +669,11 @@ class WebRuntime:
                     job_kind="srt" if is_srt_src else "video",
                     source_language=source_language,
                 )
-                export_policy = "overwrite" if str(target_srt).lower() == str(orig_out).lower() else "rename"
+                export_policy = (
+                    "overwrite"
+                    if str(target_srt).lower() == str(orig_out).lower()
+                    else "rename"
+                )
 
             active_outs = self.store.active_output_srt_norms()
             if str(target_srt.resolve()).lower() in active_outs:
@@ -631,9 +713,16 @@ class WebRuntime:
                 raise AppError("JOB_NOT_DONE", "仅已完成的任务支持从归档重新翻译。")
             gen_str = str(job.get("generation_dir") or "").strip()
             if not gen_str or verify_generation_dir(Path(gen_str)) is None:
-                raise AppError("CORRUPT_GENERATION", "该任务内部归档已被清理或校验失败，无法重新翻译。")
+                raise AppError(
+                    "CORRUPT_GENERATION",
+                    "该任务内部归档已被清理或校验失败，无法重新翻译。",
+                )
             _, source_archive = load_verified_bilingual_archive(Path(gen_str))
-            source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
+            source_meta = (
+                source_archive.get("metadata")
+                if isinstance(source_archive.get("metadata"), dict)
+                else {}
+            )
             source_language = str(source_meta.get("source_language") or "ja")
 
         orig_mode = str(job["mode"])
@@ -649,7 +738,9 @@ class WebRuntime:
         orig_out_dir = str(job.get("output_dir") or "").strip()
         orig_lang = str(job.get("target_lang") or snap.target_lang)
         orig_kind = str(job.get("job_kind") or "video")
-        is_srt_src = orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
+        is_srt_src = (
+            orig_kind == "srt" or orig_video.suffix.lower() in SUBTITLE_EXTENSIONS
+        )
         default_for_orig = compute_output_srt_path(
             orig_video,
             orig_out_dir,
@@ -659,9 +750,14 @@ class WebRuntime:
             source_language=source_language,
         )
         expected_orig_ext = ".srt" if orig_mode == "ja_only" else ".ass"
-        was_custom_out = orig_out.suffix.lower() == expected_orig_ext and str(orig_out).lower() != str(default_for_orig).lower()
+        was_custom_out = (
+            orig_out.suffix.lower() == expected_orig_ext
+            and str(orig_out).lower() != str(default_for_orig).lower()
+        )
 
-        if eff_mode == orig_mode or (not is_srt_src and orig_mode in ("zh", "bilingual")):
+        if eff_mode == orig_mode or (
+            not is_srt_src and orig_mode in ("zh", "bilingual")
+        ):
             target_srt = (
                 orig_out
                 if was_custom_out
@@ -687,11 +783,16 @@ class WebRuntime:
         protected_inputs = self.store.active_input_srt_norms()
         if is_srt_src:
             protected_inputs.add(str(orig_video).lower())
-        same_as_orig_out = str(target_srt).lower() == str(orig_out).lower() and str(target_srt).lower() not in protected_inputs
+        same_as_orig_out = (
+            str(target_srt).lower() == str(orig_out).lower()
+            and str(target_srt).lower() not in protected_inputs
+        )
         on_exists_policy = "overwrite" if same_as_orig_out else "rename"
 
         explicit_out = ""
-        if str(target_srt).lower() in protected_inputs or (on_exists_policy == "rename" and target_srt.is_file()):
+        if str(target_srt).lower() in protected_inputs or (
+            on_exists_policy == "rename" and target_srt.is_file()
+        ):
             reserved = self.store.active_output_srt_norms() | protected_inputs
             target_srt = compute_unique_output_srt_path(target_srt, reserved)
             explicit_out = str(target_srt)
@@ -729,12 +830,24 @@ class WebRuntime:
         snap = self.settings.snapshot_for_mode(recognition_mode)
         with self._queue_cv:
             if self._storage_cleaning:
-                raise AppError("STORAGE_CLEANUP_IN_PROGRESS", "正在清理存储空间，请等待完成后再重试任务。")
+                raise AppError(
+                    "STORAGE_CLEANUP_IN_PROGRESS",
+                    "正在清理存储空间，请等待完成后再重试任务。",
+                )
             if self.updater.is_updating():
-                raise AppError("UPDATE_IN_PROGRESS", "正在下载或准备版本升级，暂时无法重试任务。")
+                raise AppError(
+                    "UPDATE_IN_PROGRESS", "正在下载或准备版本升级，暂时无法重试任务。"
+                )
             if self.model_updater.is_updating():
-                raise AppError("MODEL_UPDATE_IN_PROGRESS", "正在更新语音识别模型，请等待完成后再重试任务。")
-            force_paused: bool | None = True if (self._pausing_job_ids and not self._resume_after_pause) else None
+                raise AppError(
+                    "MODEL_UPDATE_IN_PROGRESS",
+                    "正在更新语音识别模型，请等待完成后再重试任务。",
+                )
+            force_paused: bool | None = (
+                True
+                if (self._pausing_job_ids and not self._resume_after_pause)
+                else None
+            )
             updated = self.store.prepare_retry(
                 job_id,
                 backend=snap.translation_backend,
@@ -788,11 +901,19 @@ class WebRuntime:
     def resume_all_jobs(self) -> dict[str, Any]:
         with self._queue_cv:
             if self._storage_cleaning:
-                raise AppError("STORAGE_CLEANUP_IN_PROGRESS", "正在清理存储空间，请等待完成后再恢复任务。")
+                raise AppError(
+                    "STORAGE_CLEANUP_IN_PROGRESS",
+                    "正在清理存储空间，请等待完成后再恢复任务。",
+                )
             if self.updater.is_updating():
-                raise AppError("UPDATE_IN_PROGRESS", "正在下载或准备版本升级，暂时无法恢复任务。")
+                raise AppError(
+                    "UPDATE_IN_PROGRESS", "正在下载或准备版本升级，暂时无法恢复任务。"
+                )
             if self.model_updater.is_updating():
-                raise AppError("MODEL_UPDATE_IN_PROGRESS", "正在更新语音识别模型，请等待完成后再恢复任务。")
+                raise AppError(
+                    "MODEL_UPDATE_IN_PROGRESS",
+                    "正在更新语音识别模型，请等待完成后再恢复任务。",
+                )
             resumed, rev = self.store.resume_all()
             if self._pausing_job_ids:
                 self._resume_after_pause = True
@@ -820,7 +941,11 @@ class WebRuntime:
         with self._queue_cv:
             job, is_tomb, epoch, rev = self.store.get_job(job_id)
             if job is None:
-                return {"action": "gone" if is_tomb else "missing", "epoch": epoch, "revision": rev}
+                return {
+                    "action": "gone" if is_tomb else "missing",
+                    "epoch": epoch,
+                    "revision": rev,
+                }
             status = str(job["status"])
             if status in ACTIVE_STATUSES:
                 # Single-job cancel always overrides any pending pause intent.
@@ -876,7 +1001,9 @@ class WebRuntime:
             return {
                 "seq": int(self._storage_seq),
                 "cleaning": bool(self._storage_cleaning),
-                "last_result": dict(self._storage_last_result) if self._storage_last_result is not None else None,
+                "last_result": dict(self._storage_last_result)
+                if self._storage_last_result is not None
+                else None,
             }
 
     def _can_start_storage_cleanup_locked(self) -> tuple[bool, str]:
@@ -884,15 +1011,29 @@ class WebRuntime:
             return (False, "正在清理存储空间，请等待当前清理完成。")
         if self._archive_reads_inflight > 0:
             return (False, "正在读取或导出任务归档，请稍后再清理。")
-        if self._active_job_id is not None or self._pausing_job_ids or self.store.has_inflight_jobs():
-            return (False, "队列中仍有运行中或排队中的任务，请等待完成或先点击「全部暂停」后再清理。")
+        if (
+            self._active_job_id is not None
+            or self._pausing_job_ids
+            or self.store.has_inflight_jobs()
+        ):
+            return (
+                False,
+                "队列中仍有运行中或排队中的任务，请等待完成或先点击「全部暂停」后再清理。",
+            )
         if self.updater.is_updating():
             return (False, "正在执行软件版本更新，请等待完成后再清理。")
         if self.model_updater.is_updating():
             return (False, "正在更新语音识别模型，请等待完成后再清理。")
-        peer_lock = self.instance_lock if self.instance_lock is not None else WorkspaceInstanceLock(self.paths)
+        peer_lock = (
+            self.instance_lock
+            if self.instance_lock is not None
+            else WorkspaceInstanceLock(self.paths)
+        )
         if peer_lock.active_peer_count() > 0:
-            return (False, "同目录下还有其他正在运行的 jav-sub 窗口，请先关闭后再清理。")
+            return (
+                False,
+                "同目录下还有其他正在运行的 jav-sub 窗口，请先关闭后再清理。",
+            )
         return (True, "")
 
     def _build_storage_protection(self, snap: Any) -> Any:
@@ -902,7 +1043,9 @@ class WebRuntime:
             config_error=self.settings.file_error,
             protected_tmp_ids=self.store.protected_tmp_job_ids(),
             failed_tmp_ids=self.store.failed_tmp_job_ids(),
-            protected_output_dirs=self.store.protected_output_dir_names(self.paths.outputs_dir),
+            protected_output_dirs=self.store.protected_output_dir_names(
+                self.paths.outputs_dir
+            ),
         )
 
     def storage_summary(self) -> dict[str, Any]:
@@ -913,7 +1056,11 @@ class WebRuntime:
             can_clean, blocked_reason = self._can_start_storage_cleanup_locked()
             cleaning = bool(self._storage_cleaning)
             seq = int(self._storage_seq)
-            last_result = dict(self._storage_last_result) if self._storage_last_result is not None else None
+            last_result = (
+                dict(self._storage_last_result)
+                if self._storage_last_result is not None
+                else None
+            )
         summary.update(
             {
                 "seq": seq,
@@ -931,7 +1078,9 @@ class WebRuntime:
         categories: list[str],
         model_item_ids: list[str] | None = None,
     ) -> dict[str, Any]:
-        clean_cats, clean_models = validate_cleanup_selection(categories, model_item_ids)
+        clean_cats, clean_models = validate_cleanup_selection(
+            categories, model_item_ids
+        )
         with self._queue_cv:
             ok, reason = self._can_start_storage_cleanup_locked()
             if not ok:
@@ -947,7 +1096,9 @@ class WebRuntime:
             )
             self._storage_thread = worker
             status = self.storage_status()
-        self.event_bus.publish(AppEvent(kind="storage", stage="started", extra={"storage": status}))
+        self.event_bus.publish(
+            AppEvent(kind="storage", stage="started", extra={"storage": status})
+        )
         try:
             worker.start()
         except BaseException:
@@ -957,16 +1108,25 @@ class WebRuntime:
             raise
         return status
 
-    def _run_storage_cleanup(self, categories: list[str], model_item_ids: list[str], cleanup_seq: int) -> None:
+    def _run_storage_cleanup(
+        self, categories: list[str], model_item_ids: list[str], cleanup_seq: int
+    ) -> None:
         result: dict[str, Any]
-        maint_lock = self.instance_lock if self.instance_lock is not None else WorkspaceInstanceLock(self.paths)
+        maint_lock = (
+            self.instance_lock
+            if self.instance_lock is not None
+            else WorkspaceInstanceLock(self.paths)
+        )
         try:
             with maint_lock.exclusive_maintenance(timeout_s=1.0):
                 if "asr_cache" in categories or model_item_ids:
                     try:
                         self.runner.asr_worker.shutdown()
                     except Exception:
-                        logger.debug("Evicting idle ASR worker before storage cleanup failed", exc_info=True)
+                        logger.debug(
+                            "Evicting idle ASR worker before storage cleanup failed",
+                            exc_info=True,
+                        )
                 snap = self.settings.current()
                 prot = self._build_storage_protection(snap)
                 result = clean_storage(
@@ -997,12 +1157,19 @@ class WebRuntime:
                 self._storage_last_result = result
                 status = self.storage_status()
                 self._queue_cv.notify_all()
-            self.event_bus.publish(AppEvent(kind="storage", stage="finished", extra={"storage": status}))
+            self.event_bus.publish(
+                AppEvent(kind="storage", stage="finished", extra={"storage": status})
+            )
             if model_item_ids and not result.get("error"):
                 try:
-                    self.model_updater.refresh_local_status(allow_compute_hash=False, emit=True)
+                    self.model_updater.refresh_local_status(
+                        allow_compute_hash=False, emit=True
+                    )
                 except Exception:
-                    logger.debug("Refresh model status after storage cleanup skipped", exc_info=True)
+                    logger.debug(
+                        "Refresh model status after storage cleanup skipped",
+                        exc_info=True,
+                    )
 
     def clear_finished(self) -> tuple[list[str], int]:
         removed, rev = self.store.clear_finished_jobs()
@@ -1097,7 +1264,9 @@ class WebRuntime:
 
         missing = [it for it in items if not it["ready"]]
         return {
-            "pipeline_ready": len(missing) == 0 and cuda_info["ok"] and not cuda_info["warning"],
+            "pipeline_ready": len(missing) == 0
+            and cuda_info["ok"]
+            and not cuda_info["warning"],
             "auto_download": bool(snap.get("LLAMACPP_AUTO_DOWNLOAD", True)),
             "items": items,
             "missing_count": len(missing),

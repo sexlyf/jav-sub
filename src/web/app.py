@@ -16,7 +16,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.errors import AppError, OutputConflictError
 from core.hub import build_sync_http_client, start_llama_runtime_prefetch
 from core.media import SUBTITLE_EXTENSIONS
-from core.paths import WorkspaceInstanceLock, WorkspacePaths, default_paths, read_app_version
+from core.paths import (
+    WorkspaceInstanceLock,
+    WorkspacePaths,
+    default_paths,
+    read_app_version,
+)
 from core.settings import (
     SPEC_BY_KEY,
     UI_WRITABLE_KEYS,
@@ -225,7 +230,8 @@ def create_app(
             "translation_backend": snap.translation_backend,
             "has_api_key": bool(api_key),
             "api_key_preview": mask_secret(api_key),
-            "base_url": snap.raw("OPENAI_COMPATIBILITY_BASE_URL") or "https://openrouter.ai/api/v1",
+            "base_url": snap.raw("OPENAI_COMPATIBILITY_BASE_URL")
+            or "https://openrouter.ai/api/v1",
             "model": snap.raw("LLM_MODEL_NAME"),
             "max_workers": int(snap.get("TRANSLATION_MAX_WORKERS", 4)),
             "target_lang": snap.target_lang,
@@ -249,7 +255,9 @@ def create_app(
         r = rt()
         if body.ACTIVE_MODE is not None:
             if r.model_updater.is_updating():
-                raise HTTPException(409, "语音模型正在更新，请更新完成后再切换识别模式。")
+                raise HTTPException(
+                    409, "语音模型正在更新，请更新完成后再切换识别模式。"
+                )
             try:
                 r.settings.switch_mode(body.ACTIVE_MODE)
             except ValueError as exc:
@@ -262,16 +270,26 @@ def create_app(
         updates: dict[str, Any] = {}
 
         if body.TRANSLATION_BACKEND is not None:
-            if body.TRANSLATION_BACKEND not in SPEC_BY_KEY["TRANSLATION_BACKEND"].choices:
-                raise HTTPException(400, f"不支持的翻译后端：{body.TRANSLATION_BACKEND}")
+            if (
+                body.TRANSLATION_BACKEND
+                not in SPEC_BY_KEY["TRANSLATION_BACKEND"].choices
+            ):
+                raise HTTPException(
+                    400, f"不支持的翻译后端：{body.TRANSLATION_BACKEND}"
+                )
             updates["TRANSLATION_BACKEND"] = body.TRANSLATION_BACKEND
         for key in ("API_KEY", "LLM_MODEL_NAME"):
             val = getattr(body, key)
             if val is not None and val.strip():
                 updates[key] = val.strip()
-        if body.OPENAI_COMPATIBILITY_BASE_URL is not None and body.OPENAI_COMPATIBILITY_BASE_URL.strip():
+        if (
+            body.OPENAI_COMPATIBILITY_BASE_URL is not None
+            and body.OPENAI_COMPATIBILITY_BASE_URL.strip()
+        ):
             try:
-                updates["OPENAI_COMPATIBILITY_BASE_URL"] = normalize_base_url(body.OPENAI_COMPATIBILITY_BASE_URL)
+                updates["OPENAI_COMPATIBILITY_BASE_URL"] = normalize_base_url(
+                    body.OPENAI_COMPATIBILITY_BASE_URL
+                )
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
         if body.TRANSLATION_MAX_WORKERS is not None:
@@ -301,7 +319,9 @@ def create_app(
                         raise HTTPException(400, exc.user_message) from exc
                 updates[key] = cleaned
         if body.SUBTITLE_FILTER_VOCALISATIONS is not None:
-            updates["SUBTITLE_FILTER_VOCALISATIONS"] = "1" if body.SUBTITLE_FILTER_VOCALISATIONS else "0"
+            updates["SUBTITLE_FILTER_VOCALISATIONS"] = (
+                "1" if body.SUBTITLE_FILTER_VOCALISATIONS else "0"
+            )
 
         if body.PROXY_ENABLED is False:
             updates["PROXY_HOST"] = ""
@@ -312,15 +332,23 @@ def create_app(
             or body.PROXY_HOST is not None
             or body.PROXY_PORT is not None
         ):
-            proto = (body.PROXY_PROTOCOL or prev_snap.get("PROXY_PROTOCOL", "http")).strip().lower()
+            proto = (
+                (body.PROXY_PROTOCOL or prev_snap.get("PROXY_PROTOCOL", "http"))
+                .strip()
+                .lower()
+            )
             if proto not in VALID_PROXY_PROTOCOLS:
                 raise HTTPException(400, f"不支持的代理协议：{proto}")
             try:
                 host = validate_proxy_host(
-                    body.PROXY_HOST if body.PROXY_HOST is not None else prev_snap.raw("PROXY_HOST")
+                    body.PROXY_HOST
+                    if body.PROXY_HOST is not None
+                    else prev_snap.raw("PROXY_HOST")
                 )
                 port = validate_proxy_port(
-                    body.PROXY_PORT if body.PROXY_PORT is not None else prev_snap.raw("PROXY_PORT")
+                    body.PROXY_PORT
+                    if body.PROXY_PORT is not None
+                    else prev_snap.raw("PROXY_PORT")
                 )
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
@@ -341,7 +369,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
-        if prev_snap.translation_backend == "llamacpp" and new_snap.translation_backend != "llamacpp":
+        if (
+            prev_snap.translation_backend == "llamacpp"
+            and new_snap.translation_backend != "llamacpp"
+        ):
             gpu_snap = r.gpu.status_snapshot()
             if not (gpu_snap["busy"] and gpu_snap["owner"] == "llm"):
                 await asyncio.to_thread(r.runner.llama_server.shutdown)
@@ -374,7 +405,9 @@ def create_app(
             PROXY_HOST=host,
             PROXY_PORT=port,
         )
-        probe_url = normalize_hf_endpoint(probe_snap.raw("HF_ENDPOINT")) + "/api/whoami-v2"
+        probe_url = (
+            normalize_hf_endpoint(probe_snap.raw("HF_ENDPOINT")) + "/api/whoami-v2"
+        )
         proxy_url = build_proxy_url(proto, host, port)
 
         def _probe() -> tuple[bool, str]:
@@ -416,7 +449,9 @@ def create_app(
         return {"models": models}
 
     @app.get("/api/model-requirements")
-    async def get_model_requirements(probe_cuda: bool = Query(default=True)) -> dict[str, Any]:
+    async def get_model_requirements(
+        probe_cuda: bool = Query(default=True),
+    ) -> dict[str, Any]:
         return await asyncio.to_thread(
             rt().model_readiness, include_cuda_probe=probe_cuda
         )
@@ -429,7 +464,12 @@ def create_app(
         jobs, epoch, rev = r.store.list_jobs()
         for k, v in _state_headers(epoch, rev).items():
             response.headers[k] = v
-        return {"jobs": jobs, "pausing": r.is_pausing(), "epoch": epoch, "revision": rev}
+        return {
+            "jobs": jobs,
+            "pausing": r.is_pausing(),
+            "epoch": epoch,
+            "revision": rev,
+        }
 
     @app.post("/api/jobs/pause-all")
     async def pause_all_jobs(response: Response) -> dict[str, Any]:
@@ -512,7 +552,9 @@ def create_app(
 
     @app.get("/api/jobs/{job_id}/subtitles")
     async def get_job_subtitles(job_id: str, response: Response) -> dict[str, Any]:
-        payload, is_tomb, epoch, rev = await asyncio.to_thread(rt().get_job_subtitles, job_id)
+        payload, is_tomb, epoch, rev = await asyncio.to_thread(
+            rt().get_job_subtitles, job_id
+        )
         for k, v in _state_headers(epoch, rev).items():
             response.headers[k] = v
         if payload is not None:
@@ -585,7 +627,9 @@ def create_app(
             raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/jobs/{job_id}/retranslate")
-    async def retranslate_job(job_id: str, body: RetranslateJobBody, response: Response) -> dict[str, Any]:
+    async def retranslate_job(
+        job_id: str, body: RetranslateJobBody, response: Response
+    ) -> dict[str, Any]:
         if body.mode and body.mode not in ("zh", "bilingual"):
             raise HTTPException(400, f"重新翻译仅支持译文或双语模式：{body.mode}")
         r = rt()
@@ -635,7 +679,10 @@ def create_app(
         if job is None:
             raise HTTPException(404, "找不到对应任务")
         vpath = Path(job["video_path"])
-        if str(job.get("job_kind") or "") == "srt" or vpath.suffix.lower() in SUBTITLE_EXTENSIONS:
+        if (
+            str(job.get("job_kind") or "") == "srt"
+            or vpath.suffix.lower() in SUBTITLE_EXTENSIONS
+        ):
             raise HTTPException(400, "纯字幕翻译任务没有关联的视频文件可播放")
         spath = Path(job["output_path"])
         try:
@@ -679,7 +726,9 @@ def create_app(
     async def api_update_auto_check(body: AutoUpdateBody) -> dict[str, Any]:
         r = rt()
         try:
-            r.settings.save({"JAV_SUB_DISABLE_UPDATE_CHECK": "0" if body.enabled else "1"})
+            r.settings.save(
+                {"JAV_SUB_DISABLE_UPDATE_CHECK": "0" if body.enabled else "1"}
+            )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         return r.updater.status()

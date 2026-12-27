@@ -7,11 +7,40 @@ from typing import Any
 
 # Standalone acknowledgements/interjections are intentionally eligible: in this
 # subtitle workflow they add little value and are commonly understood without translation.
-FILLER_TOKENS = frozenset({
-    "ah", "aha", "eh", "er", "hmm", "hm", "huh", "m", "mm", "mmm", "mhm",
-    "oh", "ooh", "uh", "uhh", "um", "umm", "yeah", "yea", "yep", "yup",
-    "yes", "yean", "no", "nah", "nope", "okay", "ok", "right", "good",
-})
+FILLER_TOKENS = frozenset(
+    {
+        "ah",
+        "aha",
+        "eh",
+        "er",
+        "hmm",
+        "hm",
+        "huh",
+        "m",
+        "mm",
+        "mmm",
+        "mhm",
+        "oh",
+        "ooh",
+        "uh",
+        "uhh",
+        "um",
+        "umm",
+        "yeah",
+        "yea",
+        "yep",
+        "yup",
+        "yes",
+        "yean",
+        "no",
+        "nah",
+        "nope",
+        "okay",
+        "ok",
+        "right",
+        "good",
+    }
+)
 TOKEN_RE = re.compile(r"[a-z]+", re.IGNORECASE)
 QUESTION_RE = re.compile(r"[?？]")
 MAX_RUN_GAP_S = 5.0
@@ -33,13 +62,14 @@ def _is_filler_cue(text: str) -> bool:
     tokens = _tokens(cleaned)
     # Do not erase a cue containing any lexical word outside the explicit filler set.
     return bool(tokens) and all(
-        token in FILLER_TOKENS
-        or re.sub(r"(.)\1+", r"\1", token) in FILLER_TOKENS
+        token in FILLER_TOKENS or re.sub(r"(.)\1+", r"\1", token) in FILLER_TOKENS
         for token in tokens
     )
 
 
-def filter_english_vocalisation_cues(cues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def filter_english_vocalisation_cues(
+    cues: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     """Remove standalone filler cues and short repeated filler runs before translation."""
     if not cues:
         return []
@@ -55,7 +85,10 @@ def filter_english_vocalisation_cues(cues: list[dict[str, Any]]) -> list[dict[st
     # A single standalone interjection is low-value in this workflow. A cue with
     # repeated tokens (e.g. "oh oh oh") is also removed as one unit.
     for idx, cue in enumerate(cues):
-        if eligible[idx] and len(_tokens(str(cue.get("text") or ""))) >= MIN_REPEAT_TOKENS:
+        if (
+            eligible[idx]
+            and len(_tokens(str(cue.get("text") or ""))) >= MIN_REPEAT_TOKENS
+        ):
             dropped.add(idx)
 
     # Join adjacent short filler cues into a run; repeated backchannels are noise.

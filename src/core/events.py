@@ -148,11 +148,15 @@ class EventBus:
     def __init__(self, *, history_limit: int = 200) -> None:
         self._lock = threading.Lock()
         self._sync_listeners: list[Callable[[AppEvent], None]] = []
-        self._async_subscribers: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue[dict[str, Any]]]] = set()
+        self._async_subscribers: set[
+            tuple[asyncio.AbstractEventLoop, asyncio.Queue[dict[str, Any]]]
+        ] = set()
         self._recent_logs: list[dict[str, Any]] = []
         self._history_limit = max(20, history_limit)
 
-    def subscribe_sync(self, callback: Callable[[AppEvent], None]) -> Callable[[], None]:
+    def subscribe_sync(
+        self, callback: Callable[[AppEvent], None]
+    ) -> Callable[[], None]:
         with self._lock:
             self._sync_listeners.append(callback)
 

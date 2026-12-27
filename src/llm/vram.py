@@ -48,8 +48,17 @@ class LlamaVramPlan:
 
 
 _SCALAR_SIZES: dict[int, str] = {
-    0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i",
-    6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d",
+    0: "<B",
+    1: "<b",
+    2: "<H",
+    3: "<h",
+    4: "<I",
+    5: "<i",
+    6: "<f",
+    7: "<?",
+    10: "<Q",
+    11: "<q",
+    12: "<d",
 }
 
 
@@ -57,7 +66,11 @@ def _skip_or_read(fh, vtype: int, keep: bool):
     fmt = _SCALAR_SIZES.get(vtype)
     if fmt is not None:
         raw = fh.read(struct.calcsize(fmt))
-        return struct.unpack(fmt, raw)[0] if keep and len(raw) == struct.calcsize(fmt) else None
+        return (
+            struct.unpack(fmt, raw)[0]
+            if keep and len(raw) == struct.calcsize(fmt)
+            else None
+        )
     if vtype == 8:
         slen = struct.unpack("<Q", fh.read(8))[0]
         data = fh.read(slen)
@@ -122,7 +135,12 @@ def inspect_gguf_geometry(gguf_path: Path) -> GgufGeometry:
 
 
 def estimate_slot_kv_mib(geom: GgufGeometry, ctx_per_slot: int) -> float:
-    kv_elems = geom.n_layer * geom.n_head_kv * (geom.head_dim_k + geom.head_dim_v) * max(512, ctx_per_slot)
+    kv_elems = (
+        geom.n_layer
+        * geom.n_head_kv
+        * (geom.head_dim_k + geom.head_dim_v)
+        * max(512, ctx_per_slot)
+    )
     return (kv_elems * _Q8_0_BYTES_PER_ELEM) / (1024.0 * 1024.0)
 
 
@@ -141,9 +159,7 @@ def plan_llama_vram(gguf_path: Path, snapshot: ConfigSnapshot) -> LlamaVramPlan:
 
     gpus = probe_nvidia_gpus()
     if not gpus:
-        raise FatalCudaError(
-            "未检测到可用的 NVIDIA CUDA 显卡，无法启动本地翻译服务。"
-        )
+        raise FatalCudaError("未检测到可用的 NVIDIA CUDA 显卡，无法启动本地翻译服务。")
     gpu = gpus[0]
 
     if isinstance(cfg_ctx, int) and isinstance(cfg_par, int):
@@ -158,10 +174,14 @@ def plan_llama_vram(gguf_path: Path, snapshot: ConfigSnapshot) -> LlamaVramPlan:
     ctx_s = (
         cfg_ctx
         if isinstance(cfg_ctx, int)
-        else (_DEFAULT_LOCAL_CTX_SINGLE if batch_size <= 1 else _DEFAULT_LOCAL_CTX_BATCH)
+        else (
+            _DEFAULT_LOCAL_CTX_SINGLE if batch_size <= 1 else _DEFAULT_LOCAL_CTX_BATCH
+        )
     )
     free_budget = float(gpu.free_mb) - max(_MIN_FREE_RESERVE_MIB, gpu.total_mb * 0.06)
-    total_budget = float(gpu.total_mb) - max(_MIN_TOTAL_RESERVE_MIB, gpu.total_mb * 0.12)
+    total_budget = float(gpu.total_mb) - max(
+        _MIN_TOTAL_RESERVE_MIB, gpu.total_mb * 0.12
+    )
     effective_budget = min(free_budget, total_budget)
 
     if isinstance(cfg_par, int):

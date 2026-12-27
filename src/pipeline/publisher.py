@@ -20,7 +20,11 @@ from core.paths import (
     write_json_atomic,
 )
 from subtitles.ass import DEFAULT_ASS_TEMPLATE, render_ass
-from subtitles.srt import build_srt_and_bilingual_records, write_bilingual_sidecar, write_srt_file
+from subtitles.srt import (
+    build_srt_and_bilingual_records,
+    write_bilingual_sidecar,
+    write_srt_file,
+)
 
 GENERATION_MANIFEST_SCHEMA = "output_generation_v2"
 
@@ -34,7 +38,13 @@ class PublishedOutput:
 
 
 def _is_safe_archive_member_name(name: str) -> bool:
-    return bool(name) and name not in (".", "..") and "/" not in name and "\\" not in name and Path(name).name == name
+    return (
+        bool(name)
+        and name not in (".", "..")
+        and "/" not in name
+        and "\\" not in name
+        and Path(name).name == name
+    )
 
 
 def verify_generation_dir(gen_dir: Path) -> dict[str, Any] | None:
@@ -43,9 +53,12 @@ def verify_generation_dir(gen_dir: Path) -> dict[str, Any] | None:
         return None
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
-    if not isinstance(manifest, dict) or manifest.get("schema") != GENERATION_MANIFEST_SCHEMA:
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema") != GENERATION_MANIFEST_SCHEMA
+    ):
         return None
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
@@ -72,9 +85,12 @@ def peek_generation_archive(gen_dir_str: str) -> tuple[bool, bool]:
         return (False, False)
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return (False, False)
-    if not isinstance(manifest, dict) or manifest.get("schema") != GENERATION_MANIFEST_SCHEMA:
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema") != GENERATION_MANIFEST_SCHEMA
+    ):
         return (False, False)
     bilingual_name = str(manifest.get("bilingual_filename") or "")
     if not bilingual_name or not (gen_dir / bilingual_name).is_file():
@@ -82,7 +98,9 @@ def peek_generation_archive(gen_dir_str: str) -> tuple[bool, bool]:
     return (True, bool(manifest.get("has_translation")))
 
 
-def load_verified_bilingual_archive(gen_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def load_verified_bilingual_archive(
+    gen_dir: Path,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Verify a generation directory's SHA-256 manifest and load its `.bilingual.json` archive."""
     manifest = verify_generation_dir(gen_dir)
     if manifest is None:
@@ -98,7 +116,9 @@ def load_verified_bilingual_archive(gen_dir: Path) -> tuple[dict[str, Any], dict
         or bilingual_name not in files
         or not bilingual_path.is_file()
     ):
-        raise AppError("CORRUPT_GENERATION", "正式产物目录中缺少双语归档文件或校验清单不完整。")
+        raise AppError(
+            "CORRUPT_GENERATION", "正式产物目录中缺少双语归档文件或校验清单不完整。"
+        )
     try:
         archive = json.loads(bilingual_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -108,7 +128,9 @@ def load_verified_bilingual_archive(gen_dir: Path) -> tuple[dict[str, Any], dict
     return (manifest, archive)
 
 
-def extract_source_cues_from_archive(gen_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def extract_source_cues_from_archive(
+    gen_dir: Path,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Load verified Japanese source cues and archive metadata from an existing generation."""
     _manifest, archive = load_verified_bilingual_archive(gen_dir)
     raw_cues = archive.get("cues") or []
@@ -310,7 +332,9 @@ def reexport_from_generation(
         exported_cues = sum(1 for r in records if r.get("exported"))
     else:
         subtitle_content, exported_cues = render_ass(
-            cues, translations, mode=mode,
+            cues,
+            translations,
+            mode=mode,
             source_language=str(meta.get("source_language") or "ja"),
             template=ass_template,
         )
@@ -326,7 +350,11 @@ def reexport_from_generation(
     except AppError:
         raise
     except OSError as exc:
-        raise AppError("EXPORT_FAILED", f"无法写入目标字幕路径 {target_srt_path}：{exc}", retryable=True) from exc
+        raise AppError(
+            "EXPORT_FAILED",
+            f"无法写入目标字幕路径 {target_srt_path}：{exc}",
+            retryable=True,
+        ) from exc
     return (actual_dest, exported_cues)
 
 
@@ -341,18 +369,35 @@ def export_verified_generation(
 ) -> tuple[Path, int]:
     manifest = verify_generation_dir(gen_dir)
     if manifest is None:
-        raise AppError("CORRUPT_GENERATION", "已保存的正式产物校验失败或已被删除，无法直接重导出。")
-    srt_name = str(manifest.get("subtitle_filename") or manifest.get("srt_filename") or "")
-    if str(manifest.get("mode") or "") in ("zh", "bilingual") and srt_name.lower().endswith(".srt"):
+        raise AppError(
+            "CORRUPT_GENERATION", "已保存的正式产物校验失败或已被删除，无法直接重导出。"
+        )
+    srt_name = str(
+        manifest.get("subtitle_filename") or manifest.get("srt_filename") or ""
+    )
+    if str(manifest.get("mode") or "") in (
+        "zh",
+        "bilingual",
+    ) and srt_name.lower().endswith(".srt"):
         return reexport_from_generation(
-            gen_dir, mode=str(manifest.get("mode")), target_srt_path=target_srt_path,
-            ass_template=ass_template, on_exists=on_exists,
-            protected_norms=protected_norms, reserved_output_norms=reserved_output_norms,
+            gen_dir,
+            mode=str(manifest.get("mode")),
+            target_srt_path=target_srt_path,
+            ass_template=ass_template,
+            on_exists=on_exists,
+            protected_norms=protected_norms,
+            reserved_output_norms=reserved_output_norms,
         )
     files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
     staged_srt = Path(gen_dir) / srt_name
-    if not _is_safe_archive_member_name(srt_name) or srt_name not in files or not staged_srt.is_file():
-        raise AppError("CORRUPT_GENERATION", "正式产物目录中缺少字幕文件或校验清单不完整。")
+    if (
+        not _is_safe_archive_member_name(srt_name)
+        or srt_name not in files
+        or not staged_srt.is_file()
+    ):
+        raise AppError(
+            "CORRUPT_GENERATION", "正式产物目录中缺少字幕文件或校验清单不完整。"
+        )
     try:
         actual_dest = write_srt_with_policy(
             staged_srt.read_bytes(),
@@ -365,7 +410,11 @@ def export_verified_generation(
     except AppError:
         raise
     except OSError as exc:
-        raise AppError("EXPORT_FAILED", f"无法写入目标字幕路径 {target_srt_path}：{exc}", retryable=True) from exc
+        raise AppError(
+            "EXPORT_FAILED",
+            f"无法写入目标字幕路径 {target_srt_path}：{exc}",
+            retryable=True,
+        ) from exc
     return (actual_dest, int(manifest.get("cue_count") or 0))
 
 
@@ -389,18 +438,28 @@ def publish_job_outputs(
     reserved_output_norms: set[str] | None = None,
 ) -> PublishedOutput:
     srt_content, records = build_srt_and_bilingual_records(
-        cues, translations, mode=mode, target_lang=target_lang, source_language=source_language,
+        cues,
+        translations,
+        mode=mode,
+        target_lang=target_lang,
+        source_language=source_language,
     )
     if mode == "ja_only":
         subtitle_content = srt_content
         exported_cues = sum(1 for r in records if r.get("exported"))
     else:
         subtitle_content, exported_cues = render_ass(
-            cues, translations, mode=mode, source_language=source_language, template=ass_template,
+            cues,
+            translations,
+            mode=mode,
+            source_language=source_language,
+            template=ass_template,
         )
     degraded_meta = (metadata or {}).get("asr_degraded_ranges")
-    if exported_cues == 0 and isinstance(degraded_meta, list) and any(
-        isinstance(r, dict) and bool(r.get("empty")) for r in degraded_meta
+    if (
+        exported_cues == 0
+        and isinstance(degraded_meta, list)
+        and any(isinstance(r, dict) and bool(r.get("empty")) for r in degraded_meta)
     ):
         raise AppError(
             "ASR_CHUNK_FAILED",
@@ -418,10 +477,16 @@ def publish_job_outputs(
     stem = video_path.stem
     extension = ".srt" if mode == "ja_only" else ".ass"
     default_srt_name = f"{stem}.ja.srt" if mode == "ja_only" else f"{stem}{extension}"
-    srt_filename = target_srt_path.name if target_srt_path.suffix.lower() == extension else default_srt_name
+    srt_filename = (
+        target_srt_path.name
+        if target_srt_path.suffix.lower() == extension
+        else default_srt_name
+    )
     bilingual_filename = f"{stem}.bilingual.json"
     log_filename = f"{stem}.run.log"
-    has_translation = any(bool(str(r.get("translation") or "").strip()) for r in records)
+    has_translation = any(
+        bool(str(r.get("translation") or "").strip()) for r in records
+    )
 
     try:
         staged_srt = stage_dir / srt_filename

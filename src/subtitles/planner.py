@@ -24,7 +24,9 @@ _TRAILING_PARTICLES = frozenset("。！？!?…〜～ー」』）)”")
 _CLAUSE_CONNECTIVE_RE = re.compile(
     r"(?:けれども|けれど|だけど|けど|から|ので|のに|たら|なら|ても|でも|し、|て、|で、|が、|、|[ 　]+)"
 )
-_DECORATION_ONLY_RE = re.compile(r"^[\s\W_♪♫♬♩〜～ー…・。、！？!?,.\-—―()（）「」『』]+$")
+_DECORATION_ONLY_RE = re.compile(
+    r"^[\s\W_♪♫♬♩〜～ー…・。、！？!?,.\-—―()（）「」『』]+$"
+)
 _STRAY_MOSS_MARKER_RE = re.compile(
     r"\[+\s*\d+(?::\d{1,2}){0,2}(?:\.\d+)?s?\s*\]+"
     r"(?:\s*\[+(?!\s*\d+(?::\d{1,2}){0,2}(?:\.\d+)?s?\s*\])[^\[\]\r\n]{1,48}?\]+)?"
@@ -40,10 +42,7 @@ def is_decoration_only(text: str) -> bool:
         return True
     if _DECORATION_ONLY_RE.match(cleaned):
         return True
-    return not any(
-        unicodedata.category(ch)[0] in ("L", "N")
-        for ch in cleaned
-    )
+    return not any(unicodedata.category(ch)[0] in ("L", "N") for ch in cleaned)
 
 
 def _char_timing_weight(ch: str) -> float:
@@ -180,14 +179,20 @@ def split_long_japanese_sentence(
         return [src]
 
     char_chunks = max(1, (len(src) + max_chars - 1) // max_chars)
-    dur_chunks = max(1, int(duration_s // max_duration_s) + (1 if duration_s > max_duration_s else 0))
+    dur_chunks = max(
+        1, int(duration_s // max_duration_s) + (1 if duration_s > max_duration_s else 0)
+    )
     target_parts = max(char_chunks, dur_chunks)
     if target_parts <= 1:
-        return _force_split_extreme_piece(src, hard_max_chars=hard_max, target_chars=max_chars * 2)
+        return _force_split_extreme_piece(
+            src, hard_max_chars=hard_max, target_chars=max_chars * 2
+        )
 
     cands = _clause_cut_candidates(src)
     if not cands:
-        return _force_split_extreme_piece(src, hard_max_chars=hard_max, target_chars=max_chars * 2)
+        return _force_split_extreme_piece(
+            src, hard_max_chars=hard_max, target_chars=max_chars * 2
+        )
 
     # Greedily pick balanced clause cuts closest to ideal equal-length milestones.
     ideal_step = len(src) / float(target_parts)
@@ -207,7 +212,9 @@ def split_long_japanese_sentence(
         last_cut = best
 
     if not chosen:
-        return _force_split_extreme_piece(src, hard_max_chars=hard_max, target_chars=max_chars * 2)
+        return _force_split_extreme_piece(
+            src, hard_max_chars=hard_max, target_chars=max_chars * 2
+        )
 
     points = [0, *chosen, len(src)]
     raw_parts = [
@@ -218,7 +225,9 @@ def split_long_japanese_sentence(
     bounded: list[str] = []
     for part in raw_parts:
         bounded.extend(
-            _force_split_extreme_piece(part, hard_max_chars=hard_max, target_chars=max_chars * 2)
+            _force_split_extreme_piece(
+                part, hard_max_chars=hard_max, target_chars=max_chars * 2
+            )
         )
     return bounded
 
@@ -247,7 +256,9 @@ def _allocate_proportional_spans(
     return spans
 
 
-def _merge_simultaneous_speakers(raw_segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _merge_simultaneous_speakers(
+    raw_segments: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     """Combine simultaneous dual-speaker turns (`curr.start ~= prev.start`) into 2-line dialogue cues."""
     if not raw_segments:
         return []
@@ -340,7 +351,9 @@ def plan_source_cues(
                 max_duration_s=max_display_s,
             )
             clause_spans = _allocate_proportional_spans(clauses, s_start, s_end)
-            for c_idx, (clause, (c_start, c_end)) in enumerate(zip(clauses, clause_spans)):
+            for c_idx, (clause, (c_start, c_end)) in enumerate(
+                zip(clauses, clause_spans)
+            ):
                 if is_decoration_only(clause):
                     continue
                 planned.append(
@@ -367,13 +380,19 @@ def plan_source_cues(
     # interleaved speaker's onset; restore chronological order and break interrupted links.
     if len(planned) > 1:
         indexed = list(enumerate(planned))
-        indexed.sort(key=lambda pair: (float(pair[1]["start"]), float(pair[1]["end"]), pair[0]))
+        indexed.sort(
+            key=lambda pair: (float(pair[1]["start"]), float(pair[1]["end"]), pair[0])
+        )
         planned = [cue for _, cue in indexed]
         orig_order = [orig_i for orig_i, _ in indexed]
         for idx, cue in enumerate(planned):
-            if cue.get("continues_from_previous") and (idx == 0 or orig_order[idx - 1] != orig_order[idx] - 1):
+            if cue.get("continues_from_previous") and (
+                idx == 0 or orig_order[idx - 1] != orig_order[idx] - 1
+            ):
                 cue["continues_from_previous"] = False
-            if cue.get("continues_into_next") and (idx + 1 >= len(planned) or orig_order[idx + 1] != orig_order[idx] + 1):
+            if cue.get("continues_into_next") and (
+                idx + 1 >= len(planned) or orig_order[idx + 1] != orig_order[idx] + 1
+            ):
                 cue["continues_into_next"] = False
 
     # Normalize overlaps, apply reading linger, and assign sequential global IDs.

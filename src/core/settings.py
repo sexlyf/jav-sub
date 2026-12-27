@@ -63,9 +63,13 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec("PROXY_HOST", "text", "", ui_writable=True),
     SettingSpec("PROXY_PORT", "text", "", ui_writable=True),
     # ASR (MOSS-Transcribe-Diarize GGUF)
-    SettingSpec("ASR_MODEL_REPO", "text", "jaykwok/MOSS-Transcribe-Diarize-JA-NSFW-GGUF"),
+    SettingSpec(
+        "ASR_MODEL_REPO", "text", "jaykwok/MOSS-Transcribe-Diarize-JA-NSFW-GGUF"
+    ),
     SettingSpec("ASR_MODEL_FILE", "text", "MOSS-Transcribe-Diarize-JA-NSFW-BF16.gguf"),
-    SettingSpec("ASR_MMPROJ_FILE", "text", "mmproj-MOSS-Transcribe-Diarize-JA-NSFW-BF16.gguf"),
+    SettingSpec(
+        "ASR_MMPROJ_FILE", "text", "mmproj-MOSS-Transcribe-Diarize-JA-NSFW-BF16.gguf"
+    ),
     SettingSpec("ASR_GGUF_PATH", "text", ""),
     SettingSpec("ASR_MMPROJ_PATH", "text", ""),
     SettingSpec("ASR_MOSS_CHUNK_MAX_S", "float", "180.0", minimum=10.0, maximum=3600.0),
@@ -117,12 +121,18 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec("ASR_MOSS_HOTWORDS", "text", ""),
     SettingSpec("ASR_MAX_NEW_TOKENS", "opt_int", "", minimum=64, maximum=65536),
     SettingSpec("ASR_CHUNK_MIN_PAUSE_S", "float", "0.6", minimum=0.0, maximum=30.0),
-    SettingSpec("ASR_MIN_PHYSICAL_VRAM_MB", "int", "4096", minimum=1024, maximum=131072),
-    SettingSpec("ASR_STAGE_WORKER_MAX_IDLE_S", "float", "300.0", minimum=0.0, maximum=86400.0),
+    SettingSpec(
+        "ASR_MIN_PHYSICAL_VRAM_MB", "int", "4096", minimum=1024, maximum=131072
+    ),
+    SettingSpec(
+        "ASR_STAGE_WORKER_MAX_IDLE_S", "float", "300.0", minimum=0.0, maximum=86400.0
+    ),
     SettingSpec("ASR_RESULT_CACHE_ENABLED", "bool", "1"),
     # Subtitle planning & timing
     SettingSpec("SUBTITLE_MAX_SOURCE_CHARS", "int", "32", minimum=10, maximum=120),
-    SettingSpec("SUBTITLE_MAX_DISPLAY_DURATION_S", "float", "7.0", minimum=1.5, maximum=30.0),
+    SettingSpec(
+        "SUBTITLE_MAX_DISPLAY_DURATION_S", "float", "7.0", minimum=1.5, maximum=30.0
+    ),
     SettingSpec("MIN_SUBTITLE_DURATION", "float", "0.6", minimum=0.1, maximum=5.0),
     SettingSpec("SUBTITLE_LINGER_S", "float", "0.35", minimum=0.0, maximum=3.0),
     SettingSpec("SUBTITLE_FILTER_VOCALISATIONS", "bool", "0", ui_writable=True),
@@ -141,7 +151,9 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
         "https://openrouter.ai/api/v1",
         ui_writable=True,
     ),
-    SettingSpec("LLM_MODEL_NAME", "text", "deepseek/deepseek-v4.1-flash-1214", ui_writable=True),
+    SettingSpec(
+        "LLM_MODEL_NAME", "text", "deepseek/deepseek-v4.1-flash-1214", ui_writable=True
+    ),
     SettingSpec("LLM_TEMPERATURE", "float", "0.6", minimum=0.0, maximum=2.0),
     SettingSpec(
         "LLM_STRUCTURED_OUTPUT",
@@ -150,11 +162,17 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
         choices=("auto", "json_schema", "json_object"),
     ),
     SettingSpec("TRANSLATION_BATCH_SIZE", "int", "200", minimum=8, maximum=400),
-    SettingSpec("TRANSLATION_BATCH_MAX_SOURCE_CHARS", "int", "6000", minimum=400, maximum=30000),
-    SettingSpec("TRANSLATION_MAX_WORKERS", "int", "4", minimum=1, maximum=64, ui_writable=True),
+    SettingSpec(
+        "TRANSLATION_BATCH_MAX_SOURCE_CHARS", "int", "6000", minimum=400, maximum=30000
+    ),
+    SettingSpec(
+        "TRANSLATION_MAX_WORKERS", "int", "4", minimum=1, maximum=64, ui_writable=True
+    ),
     SettingSpec("TRANSLATION_MAX_TOKENS", "int", "65536", minimum=512, maximum=262144),
     SettingSpec("TARGET_LANG", "text", "简体中文"),
-    SettingSpec("ASS_TEMPLATE", "text", DEFAULT_ASS_TEMPLATE, maximum=20000, ui_writable=True),
+    SettingSpec(
+        "ASS_TEMPLATE", "text", DEFAULT_ASS_TEMPLATE, maximum=20000, ui_writable=True
+    ),
     SettingSpec(
         "TRANSLATION_STYLE",
         "text",
@@ -184,12 +202,20 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec("LLAMACPP_MODEL_FILE", "text", "Hy-MT3-7B-Q4_K_M.gguf"),
     SettingSpec("LLAMACPP_GGUF_PATH", "text", ""),
     SettingSpec("LLAMACPP_TRANSLATION_BATCH_SIZE", "int", "12", minimum=1, maximum=128),
-    SettingSpec("LLAMACPP_BATCH_MAX_SOURCE_CHARS", "int", "1200", minimum=200, maximum=12000),
-    SettingSpec("LLAMACPP_CTX_SIZE", "auto_or_int", "auto", minimum=512, maximum=131072),
+    SettingSpec(
+        "LLAMACPP_BATCH_MAX_SOURCE_CHARS", "int", "1200", minimum=200, maximum=12000
+    ),
+    SettingSpec(
+        "LLAMACPP_CTX_SIZE", "auto_or_int", "auto", minimum=512, maximum=131072
+    ),
     SettingSpec("LLAMACPP_PARALLEL", "auto_or_int", "auto", minimum=1, maximum=8),
     SettingSpec("LLAMACPP_N_GPU_LAYERS", "int", "999", minimum=1, maximum=999),
-    SettingSpec("LLAMACPP_STARTUP_TIMEOUT_S", "float", "300.0", minimum=10.0, maximum=1800.0),
-    SettingSpec("LOCAL_BACKEND_WAIT_TIMEOUT_S", "float", "600.0", minimum=5.0, maximum=7200.0),
+    SettingSpec(
+        "LLAMACPP_STARTUP_TIMEOUT_S", "float", "300.0", minimum=10.0, maximum=1800.0
+    ),
+    SettingSpec(
+        "LOCAL_BACKEND_WAIT_TIMEOUT_S", "float", "600.0", minimum=5.0, maximum=7200.0
+    ),
     # Audio & system
     SettingSpec("AUDIO_DYNAUDNORM", "bool", "1"),
     SettingSpec("AUDIO_USE_LOUDNORM", "bool", "0"),
@@ -219,11 +245,19 @@ def validate_proxy_host(host: str) -> str:
     cleaned = (host or "").strip()
     if not cleaned:
         return ""
-    if "://" in cleaned or "/" in cleaned or "?" in cleaned or "@" in cleaned or ":" in cleaned:
+    if (
+        "://" in cleaned
+        or "/" in cleaned
+        or "?" in cleaned
+        or "@" in cleaned
+        or ":" in cleaned
+    ):
         try:
             ipaddress.ip_address(cleaned.strip("[]"))
         except ValueError as exc:
-            raise ValueError("代理地址只需填写主机名或 IP，不要包含协议、端口或路径") from exc
+            raise ValueError(
+                "代理地址只需填写主机名或 IP，不要包含协议、端口或路径"
+            ) from exc
     return cleaned
 
 
@@ -358,13 +392,10 @@ class ConfigSnapshot:
 
     @property
     def proxy_url(self) -> str:
-        env_proxy = (
-            os.getenv("JAV_SUB_CLI_PROXY", "").strip()
-            or build_proxy_url(
-                self.get("PROXY_PROTOCOL", "http"),
-                self.get("PROXY_HOST", ""),
-                self.get("PROXY_PORT", ""),
-            )
+        env_proxy = os.getenv("JAV_SUB_CLI_PROXY", "").strip() or build_proxy_url(
+            self.get("PROXY_PROTOCOL", "http"),
+            self.get("PROXY_HOST", ""),
+            self.get("PROXY_PORT", ""),
         )
         return env_proxy
 
@@ -409,7 +440,9 @@ class ConfigSnapshot:
         return ConfigSnapshot(merged_raw, resolved, issues)
 
 
-def evaluate_settings(raw_values: dict[str, str]) -> tuple[dict[str, Any], tuple[ConfigIssue, ...]]:
+def evaluate_settings(
+    raw_values: dict[str, str],
+) -> tuple[dict[str, Any], tuple[ConfigIssue, ...]]:
     resolved: dict[str, Any] = {}
     issues: list[ConfigIssue] = []
     for spec in SETTINGS_SPECS:
@@ -537,7 +570,7 @@ class SettingsManager:
             data = json.loads(path.read_text(encoding="utf-8"))
             mode = str(data.get("mode", "ja")) if isinstance(data, dict) else "ja"
             return mode if mode in self.VALID_MODES else "ja"
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        except OSError, UnicodeDecodeError, json.JSONDecodeError:
             return "ja"
 
     def switch_mode(self, mode: str) -> ConfigSnapshot:
@@ -556,7 +589,9 @@ class SettingsManager:
                 initial.update(base)
                 initial.update(self.MODE_MODEL_DEFAULTS[mode])
                 write_json_atomic(target, initial)
-            write_json_atomic(self.paths.config_dir / "active-mode.json", {"mode": mode})
+            write_json_atomic(
+                self.paths.config_dir / "active-mode.json", {"mode": mode}
+            )
             self._active_mode = mode
             return self.reload()
 
@@ -599,7 +634,11 @@ class SettingsManager:
                     try:
                         write_json_atomic(self.config_file, cleaned)
                     except OSError as exc:
-                        logger.warning("Failed to prune obsolete keys from %s: %s", self.config_file.name, exc)
+                        logger.warning(
+                            "Failed to prune obsolete keys from %s: %s",
+                            self.config_file.name,
+                            exc,
+                        )
                     file_values = cleaned
             self._file_error = err
 
@@ -689,7 +728,14 @@ class SettingsManager:
             os.environ.pop("HF_ENDPOINT", None)
 
         proxy = snap.proxy_url
-        for env_name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        for env_name in (
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "all_proxy",
+        ):
             if proxy:
                 os.environ[env_name] = proxy
             else:

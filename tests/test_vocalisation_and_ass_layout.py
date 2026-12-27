@@ -20,7 +20,9 @@ def test_english_vocalisation_filter_removes_short_standalone_fillers() -> None:
     ]
 
 
-def test_english_vocalisation_filter_preserves_questions_and_split_sentence_fragments() -> None:
+def test_english_vocalisation_filter_preserves_questions_and_split_sentence_fragments() -> (
+    None
+):
     cues = [
         {"start": 0.0, "end": 0.2, "text": "Oh?"},
         {"start": 1.0, "end": 1.2, "text": "Yeah", "continues_into_next": True},
@@ -29,7 +31,9 @@ def test_english_vocalisation_filter_preserves_questions_and_split_sentence_frag
     assert filter_english_vocalisation_cues(cues) == cues
 
 
-def test_bilingual_ass_groups_source_before_translation_without_alignment_tags() -> None:
+def test_bilingual_ass_groups_source_before_translation_without_alignment_tags() -> (
+    None
+):
     cues = [
         {"start": 0.0, "end": 1.0, "text": "First"},
         {"start": 1.0, "end": 2.0, "text": "Second"},

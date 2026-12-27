@@ -19,12 +19,30 @@ import numpy as np
 
 from core.errors import AppError, JobCancelledError
 from core.gpu import terminate_process_tree
-from core.paths import WorkspacePaths, default_paths, no_window_kwargs as _no_window_kwargs, replace_atomically
+from core.paths import (
+    WorkspacePaths,
+    default_paths,
+    no_window_kwargs as _no_window_kwargs,
+    replace_atomically,
+)
 
 logger = logging.getLogger(__name__)
 
 VIDEO_EXTENSIONS: frozenset[str] = frozenset(
-    {".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".ts", ".m2ts", ".m4v", ".mpg", ".mpeg"}
+    {
+        ".mp4",
+        ".mkv",
+        ".avi",
+        ".mov",
+        ".wmv",
+        ".flv",
+        ".webm",
+        ".ts",
+        ".m2ts",
+        ".m4v",
+        ".mpg",
+        ".mpeg",
+    }
 )
 SUBTITLE_EXTENSIONS: frozenset[str] = frozenset({".srt"})
 INPUT_EXTENSIONS: frozenset[str] = VIDEO_EXTENSIONS | SUBTITLE_EXTENSIONS
@@ -41,7 +59,13 @@ _COMMENTARY_KEYWORDS: tuple[str, ...] = (
     "解說",
     "导评",
 )
-_JAPANESE_TITLE_KEYWORDS: tuple[str, ...] = ("日本語", "日语", "日語", "japanese", "jpn")
+_JAPANESE_TITLE_KEYWORDS: tuple[str, ...] = (
+    "日本語",
+    "日语",
+    "日語",
+    "japanese",
+    "jpn",
+)
 
 
 @dataclass(frozen=True)
@@ -61,6 +85,8 @@ class MediaProbeInfo:
     duration_s: float
     audio_streams: tuple[AudioStreamInfo, ...] = ()
     selected_audio: AudioStreamInfo | None = None
+
+
 _REGISTERED_DLL_DIRS: dict[str, Any] = {}
 _DLL_LOCK = threading.Lock()
 
@@ -80,7 +106,9 @@ def _register_dll_dir_once(directory: Path) -> None:
 
 def find_media_tool(name: str, paths: WorkspacePaths | None = None) -> Path:
     ws = paths or default_paths()
-    env_key = "JAV_SUB_FFMPEG_EXE" if "ffmpeg" in name.lower() else "JAV_SUB_FFPROBE_EXE"
+    env_key = (
+        "JAV_SUB_FFMPEG_EXE" if "ffmpeg" in name.lower() else "JAV_SUB_FFPROBE_EXE"
+    )
     override = os.getenv(env_key, "").strip()
     exe_names = (f"{name}.exe", name) if os.name == "nt" else (name,)
 
@@ -218,7 +246,9 @@ def select_preferred_japanese_audio_stream(
     if len(streams) == 1:
         return streams[0]
 
-    ja_main = [s for s in streams if _is_japanese_stream(s) and not _is_commentary_stream(s)]
+    ja_main = [
+        s for s in streams if _is_japanese_stream(s) and not _is_commentary_stream(s)
+    ]
     if ja_main:
         ja_main.sort(key=lambda s: (0 if s.is_default else 1, s.audio_ordinal))
         return ja_main[0]
@@ -263,13 +293,18 @@ def probe_media_info(
     try:
         payload = json.loads(res.stdout or "{}")
     except ValueError as exc:
-        raise AppError("MEDIA_PROBE_FAILED", f"ffprobe 返回了无效的媒体元数据：{res.stdout[:120]!r}") from exc
+        raise AppError(
+            "MEDIA_PROBE_FAILED",
+            f"ffprobe 返回了无效的媒体元数据：{res.stdout[:120]!r}",
+        ) from exc
 
     raw_dur = (payload.get("format") or {}).get("duration")
     try:
         duration = float(raw_dur)
     except (TypeError, ValueError) as exc:
-        raise AppError("MEDIA_PROBE_FAILED", f"ffprobe 返回了无效的视频时长：{raw_dur!r}") from exc
+        raise AppError(
+            "MEDIA_PROBE_FAILED", f"ffprobe 返回了无效的视频时长：{raw_dur!r}"
+        ) from exc
     if duration <= 0.0:
         raise AppError("MEDIA_EMPTY", "视频时长为 0 秒，无法提取音轨。")
 
@@ -298,7 +333,9 @@ def probe_media_info(
 
     stream_tuple = tuple(streams)
     selected = select_preferred_japanese_audio_stream(stream_tuple)
-    return MediaProbeInfo(duration_s=duration, audio_streams=stream_tuple, selected_audio=selected)
+    return MediaProbeInfo(
+        duration_s=duration, audio_streams=stream_tuple, selected_audio=selected
+    )
 
 
 def probe_media_duration(
@@ -334,7 +371,7 @@ def is_valid_16k_wav(wav_path: Path) -> bool:
                 and wf.getframerate() == 16000
                 and wf.getnframes() > 0
             )
-    except (OSError, wave.Error):
+    except OSError, wave.Error:
         return False
 
 
@@ -396,7 +433,9 @@ def extract_audio_16k_wav(
             detail = res.stderr.strip()[-280:]
             raise AppError("AUDIO_EXTRACT_FAILED", f"FFmpeg 提取音轨失败：{detail}")
         if not is_valid_16k_wav(partial):
-            raise AppError("AUDIO_EXTRACT_FAILED", "提取出的音频为空或该视频不包含有效音轨。")
+            raise AppError(
+                "AUDIO_EXTRACT_FAILED", "提取出的音频为空或该视频不包含有效音轨。"
+            )
         replace_atomically(partial, target)
         return target
     except BaseException:
@@ -443,7 +482,11 @@ def load_wav_16k_float32(
 
     if channels > 1:
         frame_count = arr.size // channels
-        arr = arr[: frame_count * channels].reshape(frame_count, channels).mean(axis=1, dtype=np.float32)
+        arr = (
+            arr[: frame_count * channels]
+            .reshape(frame_count, channels)
+            .mean(axis=1, dtype=np.float32)
+        )
 
     if rate != 16000 and arr.size > 1:
         n_out = max(1, int(round(arr.size * 16000.0 / float(rate))))
