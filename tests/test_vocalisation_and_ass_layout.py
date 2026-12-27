@@ -78,3 +78,16 @@ def test_dmzj_default_template_preserves_styles_and_expands_filename() -> None:
     assert ",1,1.5,0,2,10,10,10,134" in rendered
     assert ",1,2,0,2,10,10,55,134" in rendered
     assert "{filename}" not in rendered
+
+    zh_rendered, _zh_count = render_ass(
+        [{"start": 0.0, "end": 1.0, "text": "Hello"}],
+        ["你好"],
+        mode="zh",
+        source_language="en",
+        template=DEFAULT_ASS_TEMPLATE,
+        filename="sample-video",
+    )
+    assert "Style: CN,楷体,60," in zh_rendered
+    assert ",1,2,0,2,10,10,10,134" in zh_rendered
+    assert "Style: JP,MS Gothic,38," in zh_rendered
+    assert "Style: EN,Arial,42," in zh_rendered
