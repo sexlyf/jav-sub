@@ -7,6 +7,7 @@ import unicodedata
 from typing import Any
 
 from subtitles.vocalisation import filter_vocalisation_cues
+from subtitles.english_vocalisation import filter_english_vocalisation_cues
 
 _BRACKET_PAIRS: dict[str, str] = {
     "「": "」",
@@ -289,6 +290,7 @@ def plan_source_cues(
     min_duration_s: float = 0.6,
     linger_s: float = 0.35,
     filter_vocalisations: bool = False,
+    vocalisation_language: str = "ja",
 ) -> list[dict[str, Any]]:
     """Convert raw MOSS segments into clean, non-overlapping pre-translation subtitle cues."""
     filtered = []
@@ -353,7 +355,10 @@ def plan_source_cues(
                 )
 
     if filter_vocalisations and planned:
-        planned = filter_vocalisation_cues(planned)
+        if str(vocalisation_language).lower() == "en":
+            planned = filter_english_vocalisation_cues(planned)
+        else:
+            planned = filter_vocalisation_cues(planned)
 
     if not planned:
         return []
