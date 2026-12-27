@@ -20,7 +20,7 @@ MIN_REPEAT_TOKENS = 2
 
 
 def _tokens(text: str) -> list[str]:
-    return [re.sub(r"(.)\\1+", r"\\1", m.group(0).lower()) for m in TOKEN_RE.finditer(str(text or ""))]
+    return [re.sub(r"(.)\1+", r"\1", m.group(0).lower()) for m in TOKEN_RE.finditer(str(text or ""))]
 
 
 def _is_filler_cue(text: str) -> bool:
@@ -28,7 +28,7 @@ def _is_filler_cue(text: str) -> bool:
     if not cleaned or QUESTION_RE.search(cleaned):
         return False
     # Preserve mixed-script or numeric cues rather than matching only their English fragments.
-    if re.search(r"[^A-Za-z\\s.,!?;:'\"…\\-—()]", cleaned):
+    if re.search(r"[^A-Za-z\s.,!?;:'\"…\-—()]", cleaned):
         return False
     tokens = _tokens(cleaned)
     # Do not erase a cue containing any lexical word outside the explicit filler set.
