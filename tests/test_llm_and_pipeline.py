@@ -105,15 +105,15 @@ def test_passive_imperative_direction_is_preserved_across_backends() -> None:
     assert "动作承受者" in api_prompt
     assert "不能颠倒成主动的「快打进去吧」" in api_prompt
 
-    local_batch = build_local_delimiter_messages(
-        cues, [3, 5], target_lang="简体中文"
-    )[0]["content"]
+    local_batch = build_local_delimiter_messages(cues, [3, 5], target_lang="简体中文")[
+        0
+    ]["content"]
     assert "被动命令形" in local_batch
     assert "不能颠倒成「快打进去吧」" in local_batch
 
-    local_single = build_local_single_messages(
-        cues, 3, target_lang="简体中文"
-    )[0]["content"]
+    local_single = build_local_single_messages(cues, 3, target_lang="简体中文")[0][
+        "content"
+    ]
     assert "被动命令形" in local_single
     assert "不能颠倒成「快打进去吧」" in local_single
 
