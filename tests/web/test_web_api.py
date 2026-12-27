@@ -117,7 +117,6 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
                     "TRANSLATION_BACKEND": "openai",
                     "API_KEY": "sk-abcdefgh12345678",
                     "LLM_MODEL_NAME": "deepseek/deepseek-v4-flash",
-                    "TARGET_LANG": "繁體中文",
                 },
             )
             assert r_save.status_code == 200
@@ -621,7 +620,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
     v1.write_bytes(b"v1")
     v2.write_bytes(b"v2")
     s_in.write_text("1\n00:00:00,500 --> 00:00:02,000\nおはよう。\n", encoding="utf-8")
-    existing_srt = tmp_path / "sample-a.srt"
+    existing_srt = tmp_path / "sample-a.ass"
     existing_srt.write_text("1\n00:00:00,000 --> 00:00:01,000\n手工字幕\n", encoding="utf-8")
 
     # Dropping a folder ignores sidecar `.srt`, while directly dropping `.srt` includes it.
@@ -631,7 +630,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
     async def _scenario() -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:2233") as client:
-            # 1. Preflight detects existing `sample-a.srt` while `sample-b.mp4` is new.
+            # 1. Preflight detects existing `sample-a.ass` while `sample-b.mp4` is new.
             r_pre = await client.post(
                 "/api/jobs/preflight",
                 json={"video_paths": [str(v1), str(v2)], "mode": "zh", "output_dir": ""},
@@ -650,7 +649,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             assert r_skip.json()["skipped_count"] == 1
             assert len(r_skip.json()["ids"]) == 1
 
-            # 3. Submit `sample-a.mp4` with `on_exists=rename` creates `sample-a.1.srt`.
+            # 3. Submit `sample-a.mp4` with `on_exists=rename` creates `sample-a.1.ass`.
             r_ren = await client.post(
                 "/api/jobs",
                 json={"video_paths": [str(v1)], "mode": "zh", "output_dir": "", "on_exists": "rename"},
@@ -658,7 +657,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             assert r_ren.status_code == 200
             ren_id = r_ren.json()["ids"][0]
             ren_job = (await client.get(f"/api/jobs/{ren_id}")).json()
-            assert Path(ren_job["output_path"]).name == "sample-a.1.srt"
+            assert Path(ren_job["output_path"]).name == "sample-a.1.ass"
 
             # 4. Importing `.srt` rejects `ja_only` (400), accepts `zh`, and blocks `/api/open-video` (400).
             r_bad_srt = await client.post(
@@ -674,7 +673,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             srt_jid = r_srt.json()["ids"][0]
             srt_job = (await client.get(f"/api/jobs/{srt_jid}")).json()
             assert srt_job["job_kind"] == "srt"
-            assert Path(srt_job["output_path"]).name == "sample-c.zh.srt"
+            assert Path(srt_job["output_path"]).name == "sample-c.ass"
             assert (await client.post("/api/open-video", json={"job_id": srt_jid})).status_code == 400
 
             # 5. Seed a completed job with verified archive -> test re-export & retranslate + protection.
@@ -689,7 +688,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
                 job_id=done_id,
                 run_id=str(claimed["run_id"]),
                 video_path=done_vid,
-                target_srt_path=tmp_path / "sample-d.srt",
+                target_srt_path=tmp_path / "sample-d.ass",
                 mode="zh",
                 target_lang="简体中文",
                 cues=[{"start": 0.5, "end": 2.0, "speaker": "S01", "text": "ありがとう。"}],
@@ -704,7 +703,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             # Re-export as bilingual in-place & ja_only to custom dir.
             r_bi = await client.post(f"/api/jobs/{done_id}/reexport", json={"mode": "bilingual", "output_dir": ""})
             assert r_bi.status_code == 200
-            assert "ありがとう\n谢谢" in (tmp_path / "sample-d.srt").read_text(encoding="utf-8")
+            assert "ありがとう\n谢谢" in (tmp_path / "sample-d.ass").read_text(encoding="utf-8")
 
             copy_dir = tmp_path / "saved_copy"
             r_ja = await client.post(f"/api/jobs/{done_id}/reexport", json={"mode": "ja_only", "output_dir": str(copy_dir)})
@@ -748,7 +747,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
                     for jid in r_ren_srt.json()["ids"]
                 ]
             )
-            assert out_names == ["sample-x.zh.1.srt", "sample-x.zh.srt"]
+            assert out_names == ["sample-x.1.ass", "sample-x.ass"]
 
             d1, d2, empty_out = tmp_path / "d1", tmp_path / "d2", tmp_path / "empty_out"
             d1.mkdir()
@@ -776,11 +775,11 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             )
             assert dup_outs == ["dup.1.srt", "dup.srt"]
 
-            # 7. Audit P0-3: Renamed SRT job keeps `sample-y.zh.1.srt` on same-mode re-export & retranslate,
+            # 7. Audit P0-3: Renamed SRT job keeps `sample-y.1.ass` on same-mode re-export & retranslate,
             # save-as avoids clobbering existing files, and active storage cleanup blocks reexport (409).
             y_in = tmp_path / "sample-y.srt"
             y_in.write_text("1\n00:00:00,500 --> 00:00:02,000\n元の原文\n", encoding="utf-8")
-            y_existing = tmp_path / "sample-y.zh.srt"
+            y_existing = tmp_path / "sample-y.ass"
             y_existing.write_text("必须保留的手工字幕\n", encoding="utf-8")
             r_y = await client.post(
                 "/api/jobs",
@@ -788,7 +787,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             )
             y_id = r_y.json()["ids"][0]
             y_claimed = rt.store.start_run(y_id)
-            assert y_claimed is not None and Path(y_claimed["output_path"]).name == "sample-y.zh.1.srt"
+            assert y_claimed is not None and Path(y_claimed["output_path"]).name == "sample-y.1.ass"
             y_pub = publish_job_outputs(
                 ws,
                 job_id=y_id,
@@ -806,25 +805,25 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
 
             r_y_reexp = await client.post(f"/api/jobs/{y_id}/reexport", json={"mode": "zh", "output_dir": ""})
             assert r_y_reexp.status_code == 200
-            assert r_y_reexp.json()["output_name"] == "sample-y.zh.1.srt"
+            assert r_y_reexp.json()["output_name"] == "sample-y.1.ass"
             assert y_existing.read_text(encoding="utf-8") == "必须保留的手工字幕\n"
 
             # Save-as into a directory that already contains `sample-y.srt` auto-numbers without overwriting.
             save_conflict_dir = tmp_path / "save_conflict"
             save_conflict_dir.mkdir()
-            (save_conflict_dir / "sample-y.srt").write_text("已有外部字幕\n", encoding="utf-8")
+            (save_conflict_dir / "sample-y.ass").write_text("已有外部字幕\n", encoding="utf-8")
             r_y_saveas = await client.post(
                 f"/api/jobs/{y_id}/reexport",
                 json={"mode": "bilingual", "output_dir": str(save_conflict_dir)},
             )
             assert r_y_saveas.status_code == 200
-            assert r_y_saveas.json()["output_name"] == "sample-y.1.srt"
+            assert r_y_saveas.json()["output_name"] == "sample-y.1.ass"
             assert (save_conflict_dir / "sample-y.srt").read_text(encoding="utf-8") == "已有外部字幕\n"
 
-            # Retranslate preserves `sample-y.zh.1.srt` and never targets `sample-y.zh.srt`.
+            # Retranslate preserves `sample-y.1.ass` and never targets `sample-y.ass`.
             r_y_rt = await client.post(f"/api/jobs/{y_id}/retranslate", json={"mode": ""})
             assert r_y_rt.status_code == 200
-            assert Path(r_y_rt.json()["job"]["output_path"]).name == "sample-y.zh.1.srt"
+            assert Path(r_y_rt.json()["job"]["output_path"]).name == "sample-y.1.ass"
 
             # Storage cleanup mutual exclusion blocks reexport with 409.
             with rt._queue_cv:
@@ -954,7 +953,7 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
             assert body["generation_id"] == orig_gen_id
             assert body["job_kind"] == "video"
             assert body["video_path"] == str(v1.resolve())
-            assert body["output_path"] == str((tmp_path / "sample-a.srt").resolve())
+            assert body["output_path"] == str((tmp_path / "sample-a.ass").resolve())
             assert body["mode"] == "zh"
             assert body["target_lang"] == "简体中文"
             assert body["has_translation"] is True
