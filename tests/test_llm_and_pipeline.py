@@ -1685,22 +1685,22 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
     started_l1 = store.start_run(ids_l1[0])
     assert started_l1 is not None
     store.finish_run(ids_l1[0], str(started_l1["run_id"]), status="failed", error_code="ERR", error_message="fail")
-    # Active job B reserves `sample-lang.en.srt`.
+    # Active job B reserves the fixed Simplified Chinese output path `sample-lang.ass`.
     store.submit_batch(
         [
             NewJobRequest(
                 video_path=srt_b,
                 output_dir="",
                 mode="zh",
-                target_lang="English",
+                target_lang="简体中文",
                 backend="llamacpp",
                 job_kind="srt",
-                explicit_output_srt=str(tmp_path / "sample-lang.en.srt"),
+                explicit_output_srt=str(tmp_path / "sample-lang.ass"),
             )
         ]
     )
     with pytest.raises(OutputConflictError):
-        store.prepare_retry(ids_l1[0], backend="llamacpp", target_lang="English", max_workers=2)
+        store.prepare_retry(ids_l1[0], backend="llamacpp", target_lang="简体中文", max_workers=2)
 
     # P1-1: Repeated export recovery failures keep `export_failed`, archive protection, and zero duplicate translation.
     translate_calls = 0
