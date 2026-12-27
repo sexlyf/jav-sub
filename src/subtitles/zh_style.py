@@ -54,7 +54,7 @@ def normalize_zh_subtitle_text(text: str) -> str:
     normalized = str(text or "")
     normalized = _MARKUP_TAG_RE.sub("", normalized)
     normalized = normalized.translate(_FULLWIDTH_DIGIT_TABLE)
-    normalized = _ELLIPSIS_SOURCE_RE.sub("…", normalized)
+    normalized = _ELLIPSIS_SOURCE_RE.sub(" ", normalized)
     normalized = normalized.replace("?", "？").replace("!", "！")
     normalized = _TERMINAL_COMBO_RE.sub(lambda m: m.group(0)[0], normalized)
     normalized = _COMMA_PERIOD_RE.sub(" ", normalized)
@@ -126,14 +126,10 @@ def wrap_zh_subtitle_text(
 
 
 def format_target_cue(text: str, *, target_lang: str = "简体中文", line_max_units: float = 16.0) -> str:
+    """Normalize one target-language cue without inserting visual line wraps."""
     raw = str(text or "").replace("\\n", "\n").strip()
     if not raw:
         return ""
-    if not is_chinese_target(target_lang):
-        lines = [re.sub(r"\s+", " ", ln).strip() for ln in raw.split("\n") if ln.strip()]
-        return "\n".join(lines[:2]) if len(lines) <= 2 else " ".join(lines)
     converted = convert_chinese_variant(raw, target_lang)
-    raw_lines = [ln.strip() for ln in converted.split("\n") if ln.strip()]
-    if len(raw_lines) == 2 and all(ln.startswith(("—", "―", "-")) for ln in raw_lines):
-        return "\n".join(normalize_zh_subtitle_text(ln) for ln in raw_lines)
-    return wrap_zh_subtitle_text(normalize_zh_subtitle_text(converted), line_max_units=line_max_units)
+    normalized = normalize_zh_subtitle_text(converted)
+    return _SPACE_RUN_RE.sub(" ", normalized.replace("\n", " ")).strip()

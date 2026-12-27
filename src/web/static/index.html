@@ -22,6 +22,22 @@
       </div>
 
       <div class="sidebar-scroll">
+        <section class="group-card" id="section-mode">
+          <div class="field">
+            <span class="field-label">识别模式</span>
+            <div class="segmented" id="active-mode-segmented" role="tablist" aria-label="识别模式">
+              <button class="seg-btn is-active" type="button" data-active-mode="ja" role="tab" aria-selected="true">日语</button>
+              <button class="seg-btn" type="button" data-active-mode="en" role="tab" aria-selected="false">英文</button>
+              <button class="seg-btn" type="button" data-active-mode="anime" role="tab" aria-selected="false">动漫</button>
+            </div>
+            <select id="active-mode-select" hidden aria-hidden="true" tabindex="-1">
+              <option value="ja">日语</option>
+              <option value="en">英文</option>
+              <option value="anime">动漫</option>
+            </select>
+          </div>
+        </section>
+
         <!-- 1. Video & Subtitle Output -->
         <section class="group-card" id="section-source">
           <div class="group-header">
@@ -57,13 +73,13 @@
           <div class="field">
             <span class="field-label">字幕输出</span>
             <div class="segmented" id="mode-segmented" role="tablist" aria-label="字幕输出模式">
-              <button class="seg-btn is-active" type="button" data-mode="zh" role="tab" aria-selected="true">简体中文</button>
-              <button class="seg-btn" type="button" data-mode="bilingual" role="tab" aria-selected="false">双语</button>
+              <button class="seg-btn" type="button" data-mode="zh" role="tab" aria-selected="false">简体中文</button>
+              <button class="seg-btn is-active" type="button" data-mode="bilingual" role="tab" aria-selected="true">双语（原文 + 简体中文）</button>
               <button class="seg-btn" type="button" data-mode="ja_only" role="tab" aria-selected="false">仅日文</button>
             </div>
             <select id="r-mode" hidden aria-hidden="true" tabindex="-1">
-              <option value="zh" selected>简体中文</option>
-              <option value="bilingual">双语（日文 + 简体中文）</option>
+              <option value="zh">简体中文</option>
+              <option value="bilingual" selected>双语（原文 + 简体中文）</option>
               <option value="ja_only">仅日文（不翻译）</option>
             </select>
           </div>
@@ -229,15 +245,6 @@
                 </label>
               </div>
 
-              <label class="field">
-                <span class="field-label">目标语言</span>
-                <select id="api-target-lang">
-                  <option value="简体中文" selected>简体中文</option>
-                  <option value="繁體中文">繁體中文</option>
-                  <option value="English">English</option>
-                </select>
-              </label>
-
               <div class="field" id="translation-style-field">
                 <label class="field-label" for="api-style-preset">翻译风格</label>
                 <div class="style-picker-row">
@@ -295,7 +302,13 @@
                 </label>
               </div>
 
-              <button class="btn btn-secondary btn-block" id="btn-save-translation" type="button">保存翻译设置</button>
+              <div class="field" id="ass-template-field">
+                <label class="field-label" for="ass-template">ASS 排头模板（CN / JP / EN）</label>
+                <textarea id="ass-template" rows="12" maxlength="20000" spellcheck="false" placeholder="粘贴包含 CN、JP、EN 三套样式的 ASS 排头模板"></textarea>
+                <span class="hint-text">双语字幕使用两个独立事件：上方原文、下方简体中文。缺少必需区段、字段或样式时将拒绝保存。可直接使用内置示例模板。</span>
+              </div>
+
+              <button class="btn btn-secondary btn-block" id="btn-save-translation" type="button">保存翻译与字幕设置</button>
             </div>
           </details>
         </section>

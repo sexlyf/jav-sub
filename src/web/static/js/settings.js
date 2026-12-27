@@ -53,31 +53,42 @@ export function syncSegmentedModeUi(modeValue) {
   }
 }
 
-export function syncSubtitleModeLabels(targetLang) {
+export function syncSubtitleModeLabels(_targetLang = '简体中文') {
   const modeSelect = byId('r-mode');
-  if (!modeSelect) return;
-  const lang = (targetLang || '简体中文').trim() || '简体中文';
-  const optZh = modeSelect.querySelector('option[value="zh"]');
-  const optBi = modeSelect.querySelector('option[value="bilingual"]');
-  if (optZh) optZh.textContent = lang;
-  if (optBi) optBi.textContent = `双语（日文 + ${lang}）`;
+  const activeMode = byId('active-mode-select')?.value || 'ja';
+  const sourceLabel = activeMode === 'en' ? '英文' : '日文';
+  const optZh = modeSelect?.querySelector('option[value="zh"]');
+  const optBi = modeSelect?.querySelector('option[value="bilingual"]');
+  const optSource = modeSelect?.querySelector('option[value="ja_only"]');
+  if (optZh) optZh.textContent = '简体中文';
+  if (optBi) optBi.textContent = '双语';
+  if (optSource) optSource.textContent = `仅${sourceLabel}（不翻译）`;
   const seg = byId('mode-segmented');
   if (seg && typeof seg.querySelector === 'function') {
-    const segZh = seg.querySelector('[data-mode="zh"]');
-    if (segZh) segZh.textContent = lang;
+    const zh = seg.querySelector('[data-mode="zh"]');
+    const bi = seg.querySelector('[data-mode="bilingual"]');
+    const source = seg.querySelector('[data-mode="ja_only"]');
+    if (zh) zh.textContent = '简体中文';
+    if (bi) bi.textContent = '双语';
+    if (source) source.textContent = `仅${sourceLabel}`;
   }
+}
+
+function getUiMemoryKey() {
+  const activeMode = byId('active-mode-select')?.value || 'ja';
+  return `${UI_MEMORY_KEY}.${activeMode}`;
 }
 
 export function loadFormPreferences() {
   try {
-    const raw = localStorage.getItem(UI_MEMORY_KEY);
+    const raw = localStorage.getItem(getUiMemoryKey());
     if (!raw) return;
     const prefs = JSON.parse(raw);
     const modeEl = byId('r-mode');
     const outDirEl = byId('f-output-dir');
     if (modeEl && ['zh', 'bilingual', 'ja_only'].includes(prefs.mode)) {
       modeEl.value = prefs.mode;
-      syncSegmentedModeUi(prefs.mode);
+      syncSegmentedModeUi(modeEl.value);
     }
     if (outDirEl && typeof prefs.outputDir === 'string') {
       outDirEl.value = prefs.outputDir;
@@ -92,7 +103,7 @@ export function saveFormPreferences() {
     const modeEl = byId('r-mode');
     const outDirEl = byId('f-output-dir');
     localStorage.setItem(
-      UI_MEMORY_KEY,
+      getUiMemoryKey(),
       JSON.stringify({
         mode: modeEl ? modeEl.value : 'zh',
         outputDir: outDirEl ? outDirEl.value.trim() : '',
@@ -200,7 +211,7 @@ export function initSettingsController() {
   const modelPreview = byId('api-model-preview');
   const btnFetchModels = byId('btn-fetch-models');
   const workersInput = byId('t-translation-max-workers');
-  const targetLangSel = byId('api-target-lang');
+  const assTemplateInput = byId('ass-template');
   const stylePresetSel = byId('api-style-preset');
   const btnToggleStyleTune = byId('btn-toggle-style-tune');
   const styleTuneDot = byId('style-tune-dot');
@@ -214,6 +225,7 @@ export function initSettingsController() {
   const btnSave = byId('btn-save-translation');
   const translationSummaryTag = byId('translation-summary-tag');
   const modeSel = byId('r-mode');
+  const activeModeSel = byId('active-mode-select');
   const filterVocCheckbox = byId('filter-vocalisations');
 
   const proxyEnabled = byId('proxy-enabled');
@@ -247,13 +259,13 @@ export function initSettingsController() {
     if (!translationSummaryTag) return;
     const filterOn = Boolean(filterVocCheckbox && filterVocCheckbox.checked);
     if (modeSel && modeSel.value === 'ja_only') {
-      translationSummaryTag.textContent = filterOn ? '仅日文 · 过滤' : '仅日文 · 已跳过';
+      const sourceLabel = activeModeSel && activeModeSel.value === 'en' ? '英文' : '日文';
+      translationSummaryTag.textContent = filterOn ? `仅${sourceLabel} · 过滤` : `仅${sourceLabel} · 已跳过`;
       translationSummaryTag.dataset.on = filterOn ? 'on' : 'off';
       return;
     }
     const engineLabel = backendSel.value === 'openai' ? 'API' : '本地';
-    const langMap = { '简体中文': '简中', '繁體中文': '繁中', English: 'EN' };
-    const langShort = langMap[targetLangSel.value] || targetLangSel.value || '简中';
+    const langShort = '简中';
     translationSummaryTag.textContent = filterOn
       ? `${engineLabel} · ${langShort} · 过滤`
       : `${engineLabel} · ${langShort}`;
@@ -286,7 +298,7 @@ export function initSettingsController() {
   }
 
   function syncStyleUi() {
-    const isZh = isChineseTargetLang(targetLangSel.value);
+    const isZh = true;
     termsField.hidden = !isZh;
     const normStyle = normalizeStyleText(styleInput.value);
     const male = termMaleInput.value.trim();
@@ -303,7 +315,7 @@ export function initSettingsController() {
     { el: baseUrlInput, key: 'OPENAI_COMPATIBILITY_BASE_URL', load: (d) => d.base_url || 'https://openrouter.ai/api/v1' },
     { el: modelInput, key: 'LLM_MODEL_NAME', load: (d) => d.model || '', afterLoad: (d) => { modelInput.disabled = !d.has_api_key && !d.model; } },
     { el: workersInput, key: 'TRANSLATION_MAX_WORKERS', load: (d) => String(d.max_workers || 4), read: (el) => Math.max(1, Math.min(64, Number(el.value || 4))) },
-    { el: targetLangSel, key: 'TARGET_LANG', load: (d) => d.target_lang || '简体中文', read: (el) => el.value, afterLoad: () => syncSubtitleModeLabels(targetLangSel.value) },
+    { el: assTemplateInput, key: 'ASS_TEMPLATE', load: (d) => d.ass_template || d.default_ass_template || '' },
     { el: styleInput, key: 'TRANSLATION_STYLE', load: (d) => d.translation_style ?? '', afterLoad: () => { stylePresetSel.value = resolveStylePreset(styleInput.value); }, styleField: true },
     { el: termMaleInput, key: 'TRANSLATION_TERM_MALE', load: (d) => d.term_male ?? DEFAULT_TERM_MALE, styleField: true },
     { el: termFemaleInput, key: 'TRANSLATION_TERM_FEMALE', load: (d) => d.term_female ?? DEFAULT_TERM_FEMALE, styleField: true },
@@ -353,7 +365,7 @@ export function initSettingsController() {
     styleInput.value = '';
     stylePresetSel.value = 'default';
     dirtyFields.add('api-translation-style');
-    if (isChineseTargetLang(targetLangSel.value)) {
+    if (isChineseTargetLang('简体中文')) {
       termMaleInput.value = DEFAULT_TERM_MALE;
       termFemaleInput.value = DEFAULT_TERM_FEMALE;
       dirtyFields.add('api-term-male');
@@ -363,12 +375,58 @@ export function initSettingsController() {
     syncDirtyUi();
   });
 
+  const activeModeSegmented = byId('active-mode-segmented');
+  function syncActiveModeSegmented() {
+    if (!activeModeSegmented) return;
+    for (const btn of activeModeSegmented.querySelectorAll('[data-active-mode]')) {
+      const active = btn.dataset.activeMode === activeModeSel.value;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.disabled = Boolean(activeModeSel.disabled);
+    }
+  }
+
+  if (activeModeSegmented && activeModeSel) {
+    activeModeSegmented.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-active-mode]');
+      if (!btn || btn.disabled || !btn.dataset.activeMode) return;
+      activeModeSel.value = btn.dataset.activeMode;
+      activeModeSel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  if (activeModeSel) {
+    activeModeSel.addEventListener('change', async () => {
+      const previous = activeModeSel.dataset.current || 'ja';
+      const nextMode = activeModeSel.value;
+      activeModeSel.disabled = true;
+      syncActiveModeSegmented();
+      try {
+        await saveTranslationSettings(false);
+        saveFormPreferences();
+        const { data } = await requestJson('/api/settings', {
+          method: 'POST',
+          body: { ACTIVE_MODE: nextMode },
+        });
+        dirtyFields.clear();
+        applyLoadedSettings(data);
+        activeModeSel.dataset.current = data.active_mode || nextMode;
+        syncSubtitleModeLabels();
+        await refreshModelRequirements(true);
+        showToast('已切换识别模式，各模式设置独立保存', 'ok');
+      } catch (err) {
+        activeModeSel.value = previous;
+        showToast(err.message, 'error');
+      } finally {
+        activeModeSel.disabled = false;
+        syncActiveModeSegmented();
+      }
+    });
+    syncActiveModeSegmented();
+  }
+
   backendSel.addEventListener('change', syncBackendVisibility);
-  targetLangSel.addEventListener('change', () => {
-    syncSubtitleModeLabels(targetLangSel.value);
-    syncTranslationSummary();
-    syncStyleUi();
-  });
+  syncSubtitleModeLabels();
   if (modeSel) {
     modeSel.addEventListener('change', syncTranslationSummary);
   }
@@ -498,7 +556,7 @@ export function initSettingsController() {
     apiKeyInput.value = '';
     applyLoadedSettings(data);
     await refreshModelRequirements(false);
-    if (notify) showToast('翻译设置已保存', 'ok');
+    if (notify) showToast('设置已保存', 'ok');
   }
 
   btnSave.addEventListener('click', async () => {
@@ -512,7 +570,17 @@ export function initSettingsController() {
     }
   });
 
+  let loadedActiveMode = null;
+
   function applyLoadedSettings(data) {
+    if (activeModeSel && data.active_mode) {
+      const modeChanged = loadedActiveMode !== data.active_mode;
+      activeModeSel.value = data.active_mode;
+      activeModeSel.dataset.current = data.active_mode;
+      loadedActiveMode = data.active_mode;
+      syncActiveModeSegmented();
+      if (modeChanged) loadFormPreferences();
+    }
     for (const b of translationBindings) {
       if (!dirtyFields.has(b.el.id)) {
         b.el.value = b.load(data);
@@ -521,6 +589,7 @@ export function initSettingsController() {
     }
     apiKeyPreview.textContent = data.has_api_key ? `当前已保存密钥：${data.api_key_preview}` : '尚未保存密钥';
     modelPreview.textContent = data.model ? `当前模型：${data.model}` : '';
+    syncSubtitleModeLabels();
     syncStyleUi();
 
     if (!savingFilterVoc) {
@@ -534,6 +603,7 @@ export function initSettingsController() {
       proxyEnabled.checked = Boolean(data.proxy_enabled);
       updateProxyUiState();
     }
+    syncSubtitleModeLabels();
     syncTranslationSummary();
     syncDirtyUi();
   }

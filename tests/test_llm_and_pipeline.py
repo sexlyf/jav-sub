@@ -419,8 +419,8 @@ def test_pipeline_runner_end_to_end_and_failed_audio_retention(
     assert res_ok is not None and res_ok.status == "done" and res_ok.cue_count == 1
     rec_after, _, _, _ = store.get_job(jid)
     assert rec_after is not None and isinstance(rec_after["duration_s"], float) and rec_after["duration_s"] >= 0.0
-    assert (tmp_path / "sample-a.srt").is_file()
-    assert "你好" in (tmp_path / "sample-a.srt").read_text(encoding="utf-8")
+    assert (tmp_path / "sample-a.ass").is_file()
+    assert "你好" in (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
     assert not (ws.jobs_tmp_dir / jid).exists()
     assert (ws.outputs_dir / jid / "latest.json").is_file()
     store.close()
@@ -1405,7 +1405,7 @@ def test_reexport_retranslate_srt_import_and_cli_on_exists(
         run_log_path=None,
     )
     with pytest.raises(AppError) as ei:
-        reexport_from_generation(ja_pub.generation_dir, mode="zh", target_srt_path=tmp_path / "sample-a.srt")
+        reexport_from_generation(ja_pub.generation_dir, mode="zh", target_srt_path=tmp_path / "sample-a.ass")
     assert ei.value.code == "NO_TRANSLATION_IN_ARCHIVE"
 
     # Retranslate skips ASR completely (assert ASR fails if touched!) and produces a new generation.
@@ -1431,21 +1431,21 @@ def test_reexport_retranslate_srt_import_and_cli_on_exists(
     )
     res_rt = runner.execute_job(ids_rt[0])
     assert res_rt is not None and res_rt.status == "done" and res_rt.cue_count == 1
-    out_bi = (tmp_path / "sample-a.srt").read_text(encoding="utf-8")
-    assert "おはよう\n译:おはよう" in out_bi
+    out_bi = (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
+    assert "{\\an8}おはよう" in out_bi and "{\\an2}译:おはよう" in out_bi
     # Original ja_only generation remains untouched on disk.
     assert (ja_pub.generation_dir / "manifest.json").is_file()
 
     # Re-export from the new bilingual generation to zh-only in another folder without GPU.
     rec_rt, _, _, _ = store.get_job(ids_rt[0])
     assert rec_rt is not None and rec_rt["archive_available"] is True and rec_rt["archive_has_translation"] is True
-    alt_zh = tmp_path / "other" / "sample-a.srt"
+    alt_zh = tmp_path / "other" / "sample-a.ass"
     exported_p, cnt = reexport_from_generation(Path(rec_rt["generation_dir"]), mode="zh", target_srt_path=alt_zh)
     assert exported_p == alt_zh.resolve() and cnt == 1
     alt_txt = alt_zh.read_text(encoding="utf-8")
     assert "译:おはよう" in alt_txt and "おはよう\n译:" not in alt_txt
 
-    # 2. Import standalone Japanese SRT -> skips ASR, writes safe `sample-c.zh.srt` without overwriting source.
+    # 2. Import standalone Japanese SRT -> skips ASR, writes safe `sample-c.ass` without overwriting source.
     src_srt = tmp_path / "sample-c.srt"
     src_srt_raw = "1\n00:00:01,000 --> 00:00:03,000\nただいま。\n"
     src_srt.write_text(src_srt_raw, encoding="utf-8")
@@ -1463,7 +1463,7 @@ def test_reexport_retranslate_srt_import_and_cli_on_exists(
     )
     res_srt = runner.execute_job(ids_srt[0])
     assert res_srt is not None and res_srt.status == "done" and res_srt.cue_count == 1
-    assert Path(res_srt.srt_path).name == "sample-c.zh.srt"
+    assert Path(res_srt.srt_path).name == "sample-c.ass"
     assert src_srt.read_text(encoding="utf-8") == src_srt_raw
     assert "译:ただいま" in Path(res_srt.srt_path).read_text(encoding="utf-8")
     store.close()
@@ -1481,15 +1481,15 @@ def test_reexport_retranslate_srt_import_and_cli_on_exists(
         )
         and None,
     )
-    # `sample-c.zh.srt` already exists -> `--on-exists skip` skips cleanly.
+    # `sample-c.ass` already exists -> `--on-exists skip` skips cleanly.
     assert run_cli(["run", str(src_srt), "--mode", "zh", "--on-exists", "skip"], paths=cli_ws) == 0
-    # `--on-exists rename` submits with numbered output `sample-c.zh.1.srt`.
+    # `--on-exists rename` submits with numbered output `sample-c.1.ass`.
     assert run_cli(["run", str(src_srt), "--mode", "zh", "--on-exists", "rename"], paths=cli_ws) == 0
     st_cli = JobStore(cli_ws.web_db_path)
     try:
         jobs_cli, _, _ = st_cli.list_jobs()
         assert len(jobs_cli) == 1
-        assert Path(jobs_cli[0]["output_path"]).name == "sample-c.zh.1.srt"
+        assert Path(jobs_cli[0]["output_path"]).name == "sample-c.1.ass"
         assert jobs_cli[0]["job_kind"] == "srt"
     finally:
         st_cli.close()
@@ -1525,8 +1525,8 @@ def test_publish_policy_protects_mid_queue_files_and_multitrack_a0_wav(
             )
         ]
     )
-    # User creates `sample-a.zh.srt` AFTER submission while job is still queued.
-    user_mid = tmp_path / "sample-a.zh.srt"
+    # User creates `sample-a.ass` AFTER submission while job is still queued.
+    user_mid = tmp_path / "sample-a.ass"
     user_mid.write_text("用户手工修改版\n", encoding="utf-8")
     res_skip = runner.execute_job(ids_skip[0])
     assert res_skip is not None and res_skip.status == "export_failed"
@@ -1534,7 +1534,7 @@ def test_publish_policy_protects_mid_queue_files_and_multitrack_a0_wav(
     rec_skip, _, _, _ = store.get_job(ids_skip[0])
     assert rec_skip is not None and Path(rec_skip["generation_dir"]).is_dir()
 
-    # 2. Mid-queue file creation with `on_exists=rename` bumps `.1.srt` -> `.2.srt` and updates DB output_path.
+    # 2. Mid-queue file creation with `on_exists=rename` bumps `.1.ass` -> `.2.ass` and updates DB output_path.
     ids_ren, _, _ = store.submit_batch(
         [
             NewJobRequest(
@@ -1544,20 +1544,20 @@ def test_publish_policy_protects_mid_queue_files_and_multitrack_a0_wav(
                 target_lang="简体中文",
                 backend="llamacpp",
                 job_kind="srt",
-                explicit_output_srt=str(tmp_path / "sample-a.zh.1.srt"),
+                explicit_output_srt=str(tmp_path / "sample-a.1.ass"),
                 on_exists="rename",
             )
         ]
     )
-    user_mid_1 = tmp_path / "sample-a.zh.1.srt"
+    user_mid_1 = tmp_path / "sample-a.1.ass"
     user_mid_1.write_text("排队期间新增1\n", encoding="utf-8")
     res_ren = runner.execute_job(ids_ren[0])
     assert res_ren is not None and res_ren.status == "done"
     assert user_mid_1.read_text(encoding="utf-8") == "排队期间新增1\n"
-    assert Path(res_ren.srt_path).name == "sample-a.zh.2.srt"
-    assert (tmp_path / "sample-a.zh.2.srt").is_file()
+    assert Path(res_ren.srt_path).name == "sample-a.2.ass"
+    assert (tmp_path / "sample-a.2.ass").is_file()
     rec_ren, _, _, _ = store.get_job(ids_ren[0])
-    assert rec_ren is not None and Path(rec_ren["output_path"]).name == "sample-a.zh.2.srt"
+    assert rec_ren is not None and Path(rec_ren["output_path"]).name == "sample-a.2.ass"
 
     # 3. Multi-track video selecting ordinal 0 uses `.a0.wav`, never reusing legacy `{media_fp}.wav`.
     video = tmp_path / "sample-multi.mkv"
@@ -1607,7 +1607,7 @@ def test_publish_policy_protects_mid_queue_files_and_multitrack_a0_wav(
     plain_in = tmp_path / "sample-x.srt"
     ja_in.write_text("1\n00:00:00,500 --> 00:00:02,000\n一番。\n", encoding="utf-8")
     plain_in.write_text("1\n00:00:00,500 --> 00:00:02,000\n二番。\n", encoding="utf-8")
-    # Under overwrite, batch output collision (both resolve to sample-x.zh.srt) aborts cleanly without touching sample-x.srt.
+    # Under overwrite, batch output collision (both resolve to sample-x.ass) aborts cleanly without touching sample-x.srt.
     assert run_cli(["run", str(ja_in), str(plain_in), "--mode", "zh", "--on-exists", "overwrite"], paths=cli_ws) == 2
     assert plain_in.read_text(encoding="utf-8").endswith("二番。\n")
 
@@ -1626,7 +1626,7 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
     store = JobStore(ws.web_db_path)
     runner = PipelineRunner(ws, settings, store)
 
-    # P0-1: Mid-queue rename skips another active job's reserved output path (`sample-r.zh.1.srt` -> `.2.srt`).
+    # P0-1: Mid-queue rename skips another active job's reserved output path (`sample-r.1.ass` -> `.2.ass`).
     srt_a = tmp_path / "sample-r.srt"
     srt_a.write_text("1\n00:00:00,500 --> 00:00:02,000\n原文A\n", encoding="utf-8")
     srt_b = tmp_path / "sample-r2.srt"
@@ -1651,21 +1651,21 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
                 target_lang="简体中文",
                 backend="llamacpp",
                 job_kind="srt",
-                explicit_output_srt=str(tmp_path / "sample-r.zh.1.srt"),
+                explicit_output_srt=str(tmp_path / "sample-r.1.ass"),
                 on_exists="overwrite",
             ),
         ]
     )
-    # User creates `sample-r.zh.srt` mid-queue before task A runs.
-    (tmp_path / "sample-r.zh.srt").write_text("用户新增\n", encoding="utf-8")
+    # User creates `sample-r.ass` mid-queue before task A runs.
+    (tmp_path / "sample-r.ass").write_text("用户新增\n", encoding="utf-8")
     res_a = runner.execute_job(ids_ab[0])
     assert res_a is not None and res_a.status == "done"
-    assert Path(res_a.srt_path).name == "sample-r.zh.2.srt"
+    assert Path(res_a.srt_path).name == "sample-r.2.ass"
     res_b = runner.execute_job(ids_ab[1])
     assert res_b is not None and res_b.status == "done"
-    assert Path(res_b.srt_path).name == "sample-r.zh.1.srt"
-    assert "译:原文A" in (tmp_path / "sample-r.zh.2.srt").read_text(encoding="utf-8")
-    assert "译:原文B" in (tmp_path / "sample-r.zh.1.srt").read_text(encoding="utf-8")
+    assert Path(res_b.srt_path).name == "sample-r.1.ass"
+    assert "译:原文A" in (tmp_path / "sample-r.2.ass").read_text(encoding="utf-8")
+    assert "译:原文B" in (tmp_path / "sample-r.1.ass").read_text(encoding="utf-8")
 
     # P0-2: prepare_retry validates the newly computed output path after target_lang changes.
     srt_lang = tmp_path / "sample-lang.srt"
@@ -1685,22 +1685,22 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
     started_l1 = store.start_run(ids_l1[0])
     assert started_l1 is not None
     store.finish_run(ids_l1[0], str(started_l1["run_id"]), status="failed", error_code="ERR", error_message="fail")
-    # Active job B reserves `sample-lang.en.srt`.
+    # Active job B reserves the fixed Simplified Chinese output path `sample-lang.ass`.
     store.submit_batch(
         [
             NewJobRequest(
                 video_path=srt_b,
                 output_dir="",
                 mode="zh",
-                target_lang="English",
+                target_lang="简体中文",
                 backend="llamacpp",
                 job_kind="srt",
-                explicit_output_srt=str(tmp_path / "sample-lang.en.srt"),
+                explicit_output_srt=str(tmp_path / "sample-lang.ass"),
             )
         ]
     )
     with pytest.raises(OutputConflictError):
-        store.prepare_retry(ids_l1[0], backend="llamacpp", target_lang="English", max_workers=2)
+        store.prepare_retry(ids_l1[0], backend="llamacpp", target_lang="简体中文", max_workers=2)
 
     # P1-1: Repeated export recovery failures keep `export_failed`, archive protection, and zero duplicate translation.
     translate_calls = 0
@@ -1726,7 +1726,7 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
             )
         ]
     )
-    blocker = tmp_path / "sample-stick.zh.srt"
+    blocker = tmp_path / "sample-stick.ass"
     blocker.write_text("阻塞文件\n", encoding="utf-8")
     r1 = runner.execute_job(ids_st[0])
     assert r1 is not None and r1.status == "export_failed" and translate_calls == 1
@@ -1751,7 +1751,7 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
         job_id="conc-a",
         run_id="r1",
         video_path=tmp_path / "shared.mp4",
-        target_srt_path=tmp_path / "unused-a.srt",
+        target_srt_path=tmp_path / "unused-a.ass",
         mode="zh",
         target_lang="简体中文",
         cues=[{"start": 0.5, "end": 2.0, "speaker": "S01", "text": "A"}],
@@ -1763,7 +1763,7 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
         job_id="conc-b",
         run_id="r2",
         video_path=tmp_path / "shared.mp4",
-        target_srt_path=tmp_path / "unused-b.srt",
+        target_srt_path=tmp_path / "unused-b.ass",
         mode="zh",
         target_lang="简体中文",
         cues=[{"start": 0.5, "end": 2.0, "speaker": "S01", "text": "B"}],
@@ -1773,11 +1773,11 @@ def test_audit_round2_reserved_rename_retry_conflict_concurrent_reexport_and_sti
     conc_dir = tmp_path / "conc_out"
     conc_dir.mkdir()
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        f1 = pool.submit(reexport_from_generation, pub1.generation_dir, mode="zh", target_srt_path=conc_dir / "shared.srt", on_exists="rename")
-        f2 = pool.submit(reexport_from_generation, pub2.generation_dir, mode="zh", target_srt_path=conc_dir / "shared.srt", on_exists="rename")
+        f1 = pool.submit(reexport_from_generation, pub1.generation_dir, mode="zh", target_srt_path=conc_dir / "shared.ass", on_exists="rename")
+        f2 = pool.submit(reexport_from_generation, pub2.generation_dir, mode="zh", target_srt_path=conc_dir / "shared.ass", on_exists="rename")
         p_out1, _ = f1.result()
         p_out2, _ = f2.result()
     assert p_out1 != p_out2
-    contents = {p_out1.read_text(encoding="utf-8").strip().splitlines()[-1], p_out2.read_text(encoding="utf-8").strip().splitlines()[-1]}
+    contents = {p.read_text(encoding="utf-8").strip().splitlines()[-1].rsplit(",", 1)[-1] for p in (p_out1, p_out2)}
     assert contents == {"字幕内容ALPHA", "字幕内容BETA"}
     store.close()

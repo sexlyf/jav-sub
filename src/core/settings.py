@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from core.paths import WorkspacePaths, default_paths, write_json_atomic
+from subtitles.ass import DEFAULT_ASS_TEMPLATE
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ class ConfigIssue:
 SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     # Network & Hub
     SettingSpec("HF_HOME", "text", "./models"),
-    SettingSpec("HF_ENDPOINT", "text", "", ui_writable=True),
+    SettingSpec("HF_ENDPOINT", "text", "https://hf-mirror.com", ui_writable=True),
     SettingSpec(
         "PROXY_PROTOCOL",
         "choice",
@@ -152,7 +153,8 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec("TRANSLATION_BATCH_MAX_SOURCE_CHARS", "int", "6000", minimum=400, maximum=30000),
     SettingSpec("TRANSLATION_MAX_WORKERS", "int", "4", minimum=1, maximum=64, ui_writable=True),
     SettingSpec("TRANSLATION_MAX_TOKENS", "int", "65536", minimum=512, maximum=262144),
-    SettingSpec("TARGET_LANG", "text", "简体中文", ui_writable=True),
+    SettingSpec("TARGET_LANG", "text", "简体中文"),
+    SettingSpec("ASS_TEMPLATE", "text", DEFAULT_ASS_TEMPLATE, maximum=20000, ui_writable=True),
     SettingSpec(
         "TRANSLATION_STYLE",
         "text",
@@ -376,7 +378,7 @@ class ConfigSnapshot:
 
     @property
     def target_lang(self) -> str:
-        return str(self.get("TARGET_LANG", "简体中文")).strip() or "简体中文"
+        return "简体中文"
 
     @property
     def translation_style(self) -> str:
@@ -487,16 +489,73 @@ def evaluate_settings(raw_values: dict[str, str]) -> tuple[dict[str, Any], tuple
 
 
 class SettingsManager:
-    """Thread-safe owner of ``config/config.json`` and process proxy environment."""
+    """Thread-safe owner of the active language-mode config and process environment."""
+
+    VALID_MODES = ("ja", "en", "anime")
+    MODE_MODEL_DEFAULTS = {
+        "ja": {},
+        "en": {
+            "ASR_MODEL_REPO": "mrom1/MOSS-Transcribe-Diarize-GGUF",
+            "ASR_MODEL_FILE": "MOSS-Transcribe-Diarize-F16.gguf",
+            "ASR_MMPROJ_FILE": "mmproj-MOSS-Transcribe-Diarize-F16.gguf",
+        },
+        "anime": {
+            "ASR_MODEL_REPO": "jaykwok/MOSS-Transcribe-Diarize-JA-Anime-GGUF",
+            "ASR_MODEL_FILE": "MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf",
+            "ASR_MMPROJ_FILE": "mmproj-MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf",
+        },
+    }
 
     def __init__(self, paths: WorkspacePaths | None = None) -> None:
         self.paths = paths or default_paths()
         self._lock = threading.RLock()
+        self._active_mode = self._read_active_mode()
         self._process_env_keys: set[str] = {
             key for key in SPEC_BY_KEY if key in os.environ
         }
         self._file_error: str = ""
         self._snapshot: ConfigSnapshot = self.reload()
+
+    @property
+    def active_mode(self) -> str:
+        with self._lock:
+            return self._active_mode
+
+    @property
+    def config_file(self) -> Path:
+        if self._active_mode == "ja":
+            return self.paths.config_file
+        suffix = "en" if self._active_mode == "en" else "anime"
+        return self.paths.config_dir / f"config-{suffix}.json"
+
+    def _read_active_mode(self) -> str:
+        path = self.paths.config_dir / "active-mode.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            mode = str(data.get("mode", "ja")) if isinstance(data, dict) else "ja"
+            return mode if mode in self.VALID_MODES else "ja"
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return "ja"
+
+    def switch_mode(self, mode: str) -> ConfigSnapshot:
+        if mode not in self.VALID_MODES:
+            raise ValueError(f"不支持的识别模式：{mode}")
+        with self._lock:
+            if mode == self._active_mode:
+                return self._snapshot
+            filename = "config.json" if mode == "ja" else f"config-{mode}.json"
+            target = self.paths.config_dir / filename
+            if not target.exists():
+                base, err = self._read_config_file_for(self.paths.config_file)
+                if err:
+                    raise ValueError(f"无法复制日语模式配置：{err}")
+                initial = dict(DEFAULT_SETTINGS)
+                initial.update(base)
+                initial.update(self.MODE_MODEL_DEFAULTS[mode])
+                write_json_atomic(target, initial)
+            write_json_atomic(self.paths.config_dir / "active-mode.json", {"mode": mode})
+            self._active_mode = mode
+            return self.reload()
 
     @property
     def file_error(self) -> str:
@@ -514,9 +573,9 @@ class SettingsManager:
                 cleaned = {k: v for k, v in file_values.items() if k in SPEC_BY_KEY}
                 if len(cleaned) != len(file_values):
                     try:
-                        write_json_atomic(self.paths.config_file, cleaned)
+                        write_json_atomic(self.config_file, cleaned)
                     except OSError as exc:
-                        logger.warning("Failed to prune obsolete keys from config.json: %s", exc)
+                        logger.warning("Failed to prune obsolete keys from %s: %s", self.config_file.name, exc)
                     file_values = cleaned
             self._file_error = err
 
@@ -537,7 +596,7 @@ class SettingsManager:
             current_disk, err = self._read_config_file()
             if err:
                 raise ValueError(
-                    f"配置文件 config/config.json 格式损坏，已拒绝覆盖保存：{err}"
+                    f"配置文件 {self.config_file.name} 格式损坏，已拒绝覆盖保存：{err}"
                 )
             next_disk = {k: v for k, v in current_disk.items() if k in SPEC_BY_KEY}
             for key, raw_val in updates.items():
@@ -558,11 +617,14 @@ class SettingsManager:
                     str_val = normalize_base_url(str_val)
                 next_disk[key] = str_val
 
-            write_json_atomic(self.paths.config_file, next_disk)
+            write_json_atomic(self.config_file, next_disk)
             return self.reload()
 
     def _read_config_file(self) -> tuple[dict[str, str], str]:
-        cfg = self.paths.config_file
+        return self._read_config_file_for(self.config_file)
+
+    @staticmethod
+    def _read_config_file_for(cfg: Path) -> tuple[dict[str, str], str]:
         if not cfg.exists():
             return {}, ""
         try:

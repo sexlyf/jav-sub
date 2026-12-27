@@ -31,6 +31,7 @@ from core.settings import (
     validate_proxy_port,
 )
 from llm.transport import fetch_available_models, redact_url_credentials
+from subtitles.ass import DEFAULT_ASS_TEMPLATE, validate_ass_template
 from web.runtime import WebRuntime
 from web.security import (
     LocalOriginSecurityMiddleware,
@@ -74,7 +75,7 @@ class SettingsUpdateBody(BaseModel):
     OPENAI_COMPATIBILITY_BASE_URL: str | None = None
     LLM_MODEL_NAME: str | None = None
     TRANSLATION_MAX_WORKERS: int | None = Field(default=None, ge=1, le=64)
-    TARGET_LANG: str | None = None
+    ASS_TEMPLATE: str | None = None
     TRANSLATION_STYLE: str | None = None
     TRANSLATION_TERM_MALE: str | None = None
     TRANSLATION_TERM_FEMALE: str | None = None
@@ -85,6 +86,7 @@ class SettingsUpdateBody(BaseModel):
     PROXY_HOST: str | None = None
     PROXY_PORT: str | int | None = None
     HF_ENDPOINT: str | None = None
+    ACTIVE_MODE: str | None = None
 
 
 class ProxyTestBody(BaseModel):
@@ -181,6 +183,7 @@ def create_app(
             "MODELS_INVALID_RESPONSE": 502,
             "INVALID_MODE": 400,
             "INVALID_SRT": 400,
+            "INVALID_ASS_TEMPLATE": 400,
             "NO_TRANSLATION_IN_ARCHIVE": 400,
             "EMPTY_ARCHIVE": 400,
             "JOB_NOT_DONE": 409,
@@ -226,6 +229,8 @@ def create_app(
             "model": snap.raw("LLM_MODEL_NAME"),
             "max_workers": int(snap.get("TRANSLATION_MAX_WORKERS", 4)),
             "target_lang": snap.target_lang,
+            "ass_template": snap.raw("ASS_TEMPLATE", ""),
+            "default_ass_template": DEFAULT_ASS_TEMPLATE,
             "translation_style": snap.translation_style,
             "term_male": snap.term_male,
             "term_female": snap.term_female,
@@ -236,11 +241,23 @@ def create_app(
             "proxy_host": host,
             "proxy_port": port,
             "hf_endpoint": snap.raw("HF_ENDPOINT"),
+            "active_mode": r.settings.active_mode,
         }
 
     @app.post("/api/settings")
     async def post_settings(body: SettingsUpdateBody) -> dict[str, Any]:
         r = rt()
+        if body.ACTIVE_MODE is not None:
+            if r.model_updater.is_updating():
+                raise HTTPException(409, "语音模型正在更新，请更新完成后再切换识别模式。")
+            try:
+                r.settings.switch_mode(body.ACTIVE_MODE)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            r.model_updater.refresh_local_status(
+                allow_compute_hash=False,
+                emit=True,
+            )
         prev_snap = r.settings.current()
         updates: dict[str, Any] = {}
 
@@ -248,7 +265,7 @@ def create_app(
             if body.TRANSLATION_BACKEND not in SPEC_BY_KEY["TRANSLATION_BACKEND"].choices:
                 raise HTTPException(400, f"不支持的翻译后端：{body.TRANSLATION_BACKEND}")
             updates["TRANSLATION_BACKEND"] = body.TRANSLATION_BACKEND
-        for key in ("API_KEY", "LLM_MODEL_NAME", "TARGET_LANG"):
+        for key in ("API_KEY", "LLM_MODEL_NAME"):
             val = getattr(body, key)
             if val is not None and val.strip():
                 updates[key] = val.strip()
@@ -264,6 +281,7 @@ def create_app(
             ("TRANSLATION_TERM_MALE", "男性默认部位译词", True),
             ("TRANSLATION_TERM_FEMALE", "女性默认部位译词", True),
             ("TRANSLATION_CUSTOM_GLOSSARY", "自定义术语表", False),
+            ("ASS_TEMPLATE", "ASS 模板", False),
             ("HF_ENDPOINT", "HF 镜像地址", True),
         ):
             raw_val = getattr(body, key)
@@ -276,6 +294,11 @@ def create_app(
                 max_len = SPEC_BY_KEY[key].maximum
                 if max_len is not None and len(cleaned) > int(max_len):
                     raise HTTPException(400, f"{label}不能超过 {int(max_len)} 字")
+                if key == "ASS_TEMPLATE":
+                    try:
+                        validate_ass_template(cleaned)
+                    except AppError as exc:
+                        raise HTTPException(400, exc.user_message) from exc
                 updates[key] = cleaned
         if body.SUBTITLE_FILTER_VOCALISATIONS is not None:
             updates["SUBTITLE_FILTER_VOCALISATIONS"] = "1" if body.SUBTITLE_FILTER_VOCALISATIONS else "0"

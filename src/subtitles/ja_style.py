@@ -33,12 +33,12 @@ def _collapse_spaces(line: str) -> str:
 def normalize_ja_subtitle_text(text: str) -> str:
     normalized = str(text or "")
     normalized = _MARKUP_TAG_RE.sub("", normalized)
-    normalized = _ELLIPSIS_SOURCE_RE.sub("…", normalized)
+    normalized = _ELLIPSIS_SOURCE_RE.sub(" ", normalized)
     normalized = normalized.replace("?", "？").replace("!", "！")
     normalized = _TERMINAL_COMBO_RE.sub(lambda m: m.group(0)[0], normalized)
     normalized = _PUNCT_BEFORE_CLOSER_RE.sub("", normalized)
-    normalized = normalized.replace("、", HALFWIDTH_SPACE)
-    normalized = normalized.replace("。", FULLWIDTH_SPACE)
+    normalized = normalized.replace("、", HALFWIDTH_SPACE).replace(",", HALFWIDTH_SPACE)
+    normalized = normalized.replace("。", FULLWIDTH_SPACE).replace(".", HALFWIDTH_SPACE)
     normalized = _TERMINAL_MARK_RE.sub(r"\1" + FULLWIDTH_SPACE, normalized)
     lines = [_collapse_spaces(line).strip() for line in normalized.replace("\\n", "\n").split("\n")]
     return "\n".join(line for line in lines if line)
@@ -106,8 +106,6 @@ def wrap_ja_subtitle_text(text: str, *, line_max_units: float = 13.0) -> str:
 
 
 def format_ja_cue(text: str, *, line_max_units: float = 13.0) -> str:
-    # Preserve explicit multi-speaker dialogue lines (starting with `—` or `-`) intact.
-    raw_lines = [ln.strip() for ln in str(text or "").replace("\\n", "\n").split("\n") if ln.strip()]
-    if len(raw_lines) == 2 and all(ln.startswith(("—", "―", "-")) for ln in raw_lines):
-        return "\n".join(normalize_ja_subtitle_text(ln) for ln in raw_lines)
-    return wrap_ja_subtitle_text(normalize_ja_subtitle_text(text), line_max_units=line_max_units)
+    """Normalize one source-language cue without inserting visual line wraps."""
+    normalized = normalize_ja_subtitle_text(text)
+    return _collapse_spaces(normalized.replace("\\n", " ").replace("\n", " ")).strip()

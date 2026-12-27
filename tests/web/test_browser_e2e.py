@@ -400,19 +400,15 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                         await asyncio.sleep(0.1)
                     assert await _eval("document.getElementById('conn-dot').classList.contains('connected')") is True
 
-                    # Expand translation settings, change target language, save.
+                    # Target language is fixed to Simplified Chinese and is not user-editable.
                     await _eval("document.querySelector('#panel-translation > summary').click()")
-                    await _eval(
-                        "const s = document.getElementById('api-target-lang');"
-                        "s.value = '繁體中文'; s.dispatchEvent(new Event('change', {bubbles:true}));"
-                        "document.getElementById('btn-save-translation').click();"
-                    )
+                    await _eval("document.getElementById('btn-save-translation').click()")
                     await asyncio.sleep(0.3)
                     zh_label = await _eval("document.querySelector('#r-mode option[value=\"zh\"]').textContent")
-                    assert zh_label == "繁體中文"
+                    assert zh_label == "简体中文"
                     seg_zh_label = await _eval("document.querySelector('#mode-segmented [data-mode=\"zh\"]').textContent")
-                    assert seg_zh_label == "繁體中文"
-                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 繁中"
+                    assert seg_zh_label == "简体中文"
+                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 简中"
 
                     # Verify Apple 3-way segmented control, theme toggle, 4-item context menu, and collapsible log drawer.
                     await _eval("document.querySelector('#mode-segmented [data-mode=\"ja_only\"]').click()")
@@ -426,7 +422,7 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                     # persists immediately, and updates #translation-summary-tag in zh and ja_only modes.
                     assert await _eval("Boolean(document.querySelector('#panel-translation .collapsible-body > :first-child #filter-vocalisations'))") is True
                     assert await _eval("document.getElementById('filter-vocalisations').checked") is False
-                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 繁中"
+                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 简中"
                     await _eval("document.getElementById('filter-vocalisations').click()")
                     for _ in range(40):
                         if await _eval("(async () => (await (await fetch('/api/settings')).json()).filter_vocalisations)()") is True:
@@ -434,7 +430,7 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                         await asyncio.sleep(0.05)
                     assert await _eval("(async () => (await (await fetch('/api/settings')).json()).filter_vocalisations)()") is True
                     assert await _eval("document.getElementById('filter-vocalisations').checked") is True
-                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 繁中 · 过滤"
+                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 简中 · 过滤"
                     await _eval("document.querySelector('#mode-segmented [data-mode=\"ja_only\"]').click()")
                     assert await _eval("document.getElementById('translation-summary-tag').textContent") == "仅日文 · 过滤"
                     assert await _eval("document.getElementById('translation-summary-tag').dataset.on") == "on"
@@ -446,7 +442,7 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                         await asyncio.sleep(0.05)
                     assert await _eval("(async () => (await (await fetch('/api/settings')).json()).filter_vocalisations)()") is False
                     assert await _eval("document.getElementById('filter-vocalisations').checked") is False
-                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 繁中"
+                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 简中"
 
                     t0 = await _eval("document.documentElement.dataset.theme || 'light'")
                     await _eval("document.getElementById('btn-theme-toggle').click()")
@@ -553,18 +549,9 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                     )
                     assert await _eval("document.getElementById('translation-tune-panel').hidden") is False
                     assert await _eval("document.getElementById('translation-terms-field').hidden") is False
-                    # Switching target language to English hides Chinese body-term inputs, then restore.
+                    # Simplified Chinese is fixed; Chinese body-term inputs remain available.
                     await _eval(
                         "(() => {"
-                        "  const lang = document.getElementById('api-target-lang');"
-                        "  lang.value = 'English'; lang.dispatchEvent(new Event('change', {bubbles:true}));"
-                        "})()"
-                    )
-                    assert await _eval("document.getElementById('translation-terms-field').hidden") is True
-                    await _eval(
-                        "(() => {"
-                        "  const lang = document.getElementById('api-target-lang');"
-                        "  lang.value = '繁體中文'; lang.dispatchEvent(new Event('change', {bubbles:true}));"
                         "  const m = document.getElementById('api-term-male');"
                         "  m.value = ''; m.dispatchEvent(new Event('input', {bubbles:true}));"
                         "  const g = document.getElementById('api-glossary');"
@@ -633,10 +620,18 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                     assert await _eval("Boolean(document.querySelector('.job-more-menu'))") is True
                     await _eval("document.querySelector('[data-menu-action=\"export-bilingual\"]').click()")
                     for _ in range(40):
-                        if (tmp_path / "sample-a.srt").is_file() and "おはよう\n早安" in (tmp_path / "sample-a.srt").read_text(encoding="utf-8"):
-                            break
+                        if (tmp_path / "sample-a.ass").is_file():
+                            ass_text = (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
+                            dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
+                            if any(line.endswith("おはよう") for line in dialogue_lines) and any(
+                                line.endswith("早安") for line in dialogue_lines
+                            ):
+                                break
                         await asyncio.sleep(0.05)
-                    assert "おはよう\n早安" in (tmp_path / "sample-a.srt").read_text(encoding="utf-8")
+                    ass_text = (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
+                    dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
+                    assert any(line.endswith("おはよう") for line in dialogue_lines)
+                    assert any(line.endswith("早安") for line in dialogue_lines)
 
                     save_as_dir = tmp_path / "e2e_save_as"
                     await _eval("document.querySelector('.job-more-btn').click()")
@@ -663,7 +658,7 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                         await asyncio.sleep(0.1)
                     assert await _eval("document.querySelectorAll('.status-pill.done').length") == 2
 
-                    # Re-submit sample-a.mp4 while sample-a.srt exists -> conflict modal opens -> pick rename -> completes cleanly.
+                    # Re-submit sample-a.mp4 while sample-a.ass exists -> conflict modal opens -> pick rename -> completes cleanly.
                     await _eval("document.getElementById('drop-zone').click()")
                     await asyncio.sleep(0.2)
                     await _eval("document.getElementById('btn-submit').click()")
@@ -677,10 +672,10 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                     assert await _eval("document.getElementById('btn-conflict-confirm').disabled") is False
                     await _eval("document.getElementById('btn-conflict-confirm').click()")
                     for _ in range(40):
-                        if await _eval("document.querySelectorAll('.status-pill.done').length") == 3 and (tmp_path / "sample-a.1.srt").is_file():
+                        if await _eval("document.querySelectorAll('.status-pill.done').length") == 3 and (tmp_path / "sample-a.1.ass").is_file():
                             break
                         await asyncio.sleep(0.1)
-                    assert (tmp_path / "sample-a.1.srt").is_file()
+                    assert (tmp_path / "sample-a.1.ass").is_file()
 
                     # Verify opt-in ASR model update notice appears in sidebar & version pill, then dismisses cleanly.
                     for _ in range(40):

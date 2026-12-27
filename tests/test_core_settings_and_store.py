@@ -13,6 +13,7 @@ from core.settings import (
     SettingsManager,
     build_proxy_url,
     mask_secret,
+    normalize_hf_endpoint,
     validate_proxy_host,
     validate_proxy_port,
 )
@@ -40,7 +41,7 @@ def test_settings_precedence_and_bounds_validation(monkeypatch: pytest.MonkeyPat
     mgr = SettingsManager(ws)
     snap = mgr.current()
     assert snap.translation_backend == "openai"
-    assert snap.target_lang == "English"
+    assert snap.target_lang == "简体中文"
     # Cap-like setting clamps to minimum 0.0; rate setting falls back to default 22.0;
     # invalid opt_int falls back to None instead of clamping to 64.
     assert snap.get("SUBTITLE_LINGER_S") == 0.0
@@ -450,3 +451,57 @@ def test_store_pause_guards_conflict_update_audio_and_cancel_priority(tmp_path: 
         assert store.claim_next_queued_job() is None
     finally:
         store.close()
+
+
+
+def test_hugging_face_endpoint_defaults_to_mirror_and_blank_falls_back(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path / "hf_endpoint_app")
+    ws.ensure_runtime_dirs()
+
+    snapshot = SettingsManager(ws).current()
+    assert snapshot.hf_endpoint == "https://hf-mirror.com"
+    assert normalize_hf_endpoint("") == "https://huggingface.co"
+    assert normalize_hf_endpoint("   ") == "https://huggingface.co"
+    assert normalize_hf_endpoint("https://custom-mirror.example/") == "https://custom-mirror.example"
+
+def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_path: Path) -> None:
+    ws = WorkspacePaths(tmp_path / "mode_app")
+    ws.ensure_runtime_dirs()
+    ws.config_file.write_text(
+        json.dumps({"TRANSLATION_STYLE": "日语模式风格", "LLM_MODEL_NAME": "shared-model"}),
+        encoding="utf-8",
+    )
+
+    mgr = SettingsManager(ws)
+    assert mgr.active_mode == "ja"
+    mgr.switch_mode("en")
+    assert mgr.active_mode == "en"
+    assert mgr.current().raw("ASR_MODEL_REPO") == "mrom1/MOSS-Transcribe-Diarize-GGUF"
+    assert mgr.current().raw("ASR_MODEL_FILE") == "MOSS-Transcribe-Diarize-F16.gguf"
+    assert mgr.current().raw("ASR_MMPROJ_FILE") == "mmproj-MOSS-Transcribe-Diarize-F16.gguf"
+    assert mgr.current().translation_style == "日语模式风格"
+    mgr.save({"TRANSLATION_STYLE": "英文模式风格"})
+
+    mgr.switch_mode("anime")
+    assert mgr.active_mode == "anime"
+    assert mgr.current().raw("ASR_MODEL_REPO") == "jaykwok/MOSS-Transcribe-Diarize-JA-Anime-GGUF"
+    assert mgr.current().raw("ASR_MODEL_FILE") == "MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf"
+    assert mgr.current().raw("ASR_MMPROJ_FILE") == "mmproj-MOSS-Transcribe-Diarize-JA-Anime-BF16.gguf"
+    assert mgr.current().translation_style == "日语模式风格"
+
+    mgr.switch_mode("en")
+    assert mgr.current().translation_style == "英文模式风格"
+    assert mgr.current().raw("LLM_MODEL_NAME") == "shared-model"
+
+    reloaded = SettingsManager(ws)
+    assert reloaded.active_mode == "en"
+    assert reloaded.current().translation_style == "英文模式风格"
+
+def test_subtitle_output_extensions_follow_mode_and_source_language(tmp_path: Path) -> None:
+    from core.store import compute_output_srt_path
+
+    video = tmp_path / "sample.mp4"
+    assert compute_output_srt_path(video, mode="zh").name == "sample.ass"
+    assert compute_output_srt_path(video, mode="bilingual").name == "sample.ass"
+    assert compute_output_srt_path(video, mode="ja_only", source_language="ja").name == "sample.ja.srt"
+    assert compute_output_srt_path(video, mode="ja_only", source_language="en").name == "sample.en.srt"

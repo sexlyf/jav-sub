@@ -232,7 +232,7 @@ function formatJobMetaLabel(job) {
       : job.job_kind === 'retranslate'
         ? '重译 · '
         : '';
-  if (job.mode === 'ja_only') return `${kindPrefix}仅日文`;
+  if (job.mode === 'ja_only') return `${kindPrefix}仅原文`;
   const modeLabel = job.mode === 'bilingual' ? '双语' : (job.target_lang || '译文');
   const backendLabel = job.backend === 'openai' ? 'API' : '本地';
   return `${kindPrefix}${modeLabel} · ${backendLabel}`;
@@ -363,21 +363,21 @@ function openJobMoreMenu(anchorBtn, job, handlers = {}) {
     addHeader('导出字幕（基于归档，秒级完成）');
     addItem({
       label: `${job.mode === 'zh' ? '✓ ' : ''}导出${targetLangLabel}`,
-      meta: '.srt',
+      meta: '.ass',
       action: 'export-zh',
       onClick: () => runQuickExport('zh', targetLangLabel),
     });
     addItem({
       label: `${job.mode === 'bilingual' ? '✓ ' : ''}导出双语字幕`,
-      meta: '.srt',
+      meta: '.ass',
       action: 'export-bilingual',
       onClick: () => runQuickExport('bilingual', '双语字幕'),
     });
     addItem({
-      label: '导出日文字幕',
-      meta: '.ja.srt',
+      label: '导出原文字幕',
+      meta: '.srt',
       action: 'export-ja',
-      onClick: () => runQuickExport('ja_only', '日文字幕'),
+      onClick: () => runQuickExport('ja_only', '原文字幕'),
     });
     addItem({
       label: '另存到其他文件夹…',
@@ -397,10 +397,10 @@ function openJobMoreMenu(anchorBtn, job, handlers = {}) {
   } else {
     addHeader('导出字幕（基于归档，秒级完成）');
     addItem({
-      label: '✓ 导出日文字幕',
-      meta: '.ja.srt',
+      label: '✓ 导出原文字幕',
+      meta: '.srt',
       action: 'export-ja',
-      onClick: () => runQuickExport('ja_only', '日文字幕'),
+      onClick: () => runQuickExport('ja_only', '原文字幕'),
     });
     addItem({
       label: '导出译文字幕（需先翻译）',
