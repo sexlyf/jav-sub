@@ -173,6 +173,17 @@ def render_ass(
     header = validate_ass_template(template).replace("{filename}", str(filename or ""))
     if mode not in ("zh", "bilingual"):
         raise AppError("INVALID_MODE", f"ASS 不支持字幕输出模式：{mode}")
+    if mode == "zh" and template == DEFAULT_ASS_TEMPLATE:
+        header_lines = header.splitlines()
+        for index, line in enumerate(header_lines):
+            if line.startswith("Style: CN,"):
+                prefix, values = line.split(":", 1)
+                fields = values.split(",")
+                if len(fields) == len(_STYLE_FIELDS):
+                    fields[21] = "10"
+                    header_lines[index] = prefix + ":" + ",".join(fields)
+                break
+        header = "\n".join(header_lines) + "\n"
     source_style = "EN" if source_language == "en" else "JP"
     source_formatter = format_en_cue if source_style == "EN" else format_ja_cue
     source_events: list[str] = []
