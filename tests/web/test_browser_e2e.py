@@ -430,7 +430,7 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                         await asyncio.sleep(0.05)
                     assert await _eval("(async () => (await (await fetch('/api/settings')).json()).filter_vocalisations)()") is True
                     assert await _eval("document.getElementById('filter-vocalisations').checked") is True
-                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 繁中 · 过滤"
+                    assert await _eval("document.getElementById('translation-summary-tag').textContent") == "本地 · 简中 · 过滤"
                     await _eval("document.querySelector('#mode-segmented [data-mode=\"ja_only\"]').click()")
                     assert await _eval("document.getElementById('translation-summary-tag').textContent") == "仅日文 · 过滤"
                     assert await _eval("document.getElementById('translation-summary-tag').dataset.on") == "on"
