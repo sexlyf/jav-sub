@@ -37,7 +37,7 @@ from llm.vram import DEFAULT_HYMT3_GEOMETRY, estimate_vram_mib, plan_llama_vram
 from pipeline.runner import PipelineRunner
 
 
-def test_prompt_v41_focus_schema_and_response_parser() -> None:
+def test_prompt_v43_focus_schema_and_response_parser() -> None:
     cues = [
         {
             "id": 0,
@@ -87,6 +87,35 @@ def test_prompt_v41_focus_schema_and_response_parser() -> None:
     assert check_cue_issues(
         "ありがとう", "ありがとう", target_lang="简体中文", glossary_entries=glossary
     ) == ["echo", "kana"]
+
+
+def test_passive_imperative_direction_is_preserved_across_backends() -> None:
+    cues = [
+        {"id": 0, "text": "やめて"},
+        {"id": 1, "text": "嫌だ"},
+        {"id": 2, "text": "やるよ ほら"},
+        {"id": 3, "text": "打ち込まれろ"},
+        {"id": 4, "text": "ほら ほら見とけよ"},
+        {"id": 5, "text": "ほら 打ち込まれろ"},
+    ]
+    ctx = SourceContext(cues)
+
+    api_prompt = build_batch_messages(ctx, [3, 5], target_lang="简体中文")[0]["content"]
+    assert "被动命令形" in api_prompt
+    assert "动作承受者" in api_prompt
+    assert "不能颠倒成主动的「快打进去吧」" in api_prompt
+
+    local_batch = build_local_delimiter_messages(
+        cues, [3, 5], target_lang="简体中文"
+    )[0]["content"]
+    assert "被动命令形" in local_batch
+    assert "不能颠倒成「快打进去吧」" in local_batch
+
+    local_single = build_local_single_messages(
+        cues, 3, target_lang="简体中文"
+    )[0]["content"]
+    assert "被动命令形" in local_single
+    assert "不能颠倒成「快打进去吧」" in local_single
 
 
 def test_prompt_style_dynamic_terms_slash_glossary_and_cache_key() -> None:
