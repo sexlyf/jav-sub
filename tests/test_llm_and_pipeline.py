@@ -1432,7 +1432,12 @@ def test_reexport_retranslate_srt_import_and_cli_on_exists(
     res_rt = runner.execute_job(ids_rt[0])
     assert res_rt is not None and res_rt.status == "done" and res_rt.cue_count == 1
     out_bi = (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
-    assert "{\\an8}おはよう" in out_bi and "{\\an2}译:おはよう" in out_bi
+    dialogue_lines = [line for line in out_bi.splitlines() if line.startswith("Dialogue:")]
+    source_line = next(line for line in dialogue_lines if ",JP," in line)
+    translation_line = next(line for line in dialogue_lines if ",CN," in line)
+    assert dialogue_lines.index(source_line) < dialogue_lines.index(translation_line)
+    assert "译:おはよう" in translation_line
+    assert r"{\\an8}" not in out_bi and r"{\\an2}" not in out_bi
     # Original ja_only generation remains untouched on disk.
     assert (ja_pub.generation_dir / "manifest.json").is_file()
 
