@@ -205,8 +205,10 @@ def test_english_subtitle_punctuation_and_ass_template_rendering() -> None:
     dialogue = [line for line in bilingual.splitlines() if line.startswith("Dialogue:")]
     assert count == 1
     assert len(dialogue) == 2
-    assert ",EN,," in dialogue[0] and "{\\an8}Hey Daddy" in dialogue[0]
-    assert ",CN,," in dialogue[1] and "{\\an2}你好 爸爸" in dialogue[1]
+    assert ",EN,," in dialogue[0] and "Hey Daddy" in dialogue[0]
+    assert ",CN,," in dialogue[1] and "你好 爸爸" in dialogue[1]
+    assert "{\\an8}" not in dialogue[0]
+    assert "{\\an2}" not in dialogue[1]
     assert dialogue[0].split(",")[1:3] == dialogue[1].split(",")[1:3]
 
     chinese, count = render_ass(
