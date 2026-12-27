@@ -204,7 +204,8 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
         return 0 if not settings.file_error else 2
 
     # subcommand == "run"
-    snap = settings.current()
+    recognition_mode, snap = settings.current_with_mode()
+    source_language = "en" if recognition_mode == "en" else "ja"
     backend = args.backend or snap.translation_backend
     target_lang = args.target_lang or snap.target_lang
     workers = args.max_workers if args.max_workers > 0 else int(snap.get("TRANSLATION_MAX_WORKERS", 4))
@@ -251,6 +252,7 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
             mode=args.mode,
             output_dir=args.output_dir,
             target_lang=target_lang,
+            source_language=source_language,
             on_exists=args.on_exists,
             active_output_norms=store.active_output_srt_norms(),
             active_input_srt_norms=store.active_input_srt_norms(),
@@ -301,6 +303,7 @@ def run_cli(argv: list[str], *, paths: WorkspacePaths | None = None) -> int:
                     mode=args.mode,
                     target_lang=target_lang,
                     backend=backend,
+                    recognition_mode=recognition_mode,
                     max_workers=workers,
                     job_kind=item.job_kind,
                     explicit_output_srt=explicit_out,
