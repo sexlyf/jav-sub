@@ -403,6 +403,7 @@ class PipelineRunner:
                     min_duration_s=float(snapshot.get("MIN_SUBTITLE_DURATION", 0.6)),
                     linger_s=float(snapshot.get("SUBTITLE_LINGER_S", 0.35)),
                     filter_vocalisations=filter_vocalisations,
+                    vocalisation_language="en" if mode == "en" else "ja",
                 )
                 filter_note = "（已开启纯喘息/语气词过滤）" if filter_vocalisations else ""
                 _log(f"原文断句完成：共规划 {len(cues)} 条字幕单元{filter_note}")
