@@ -124,7 +124,8 @@ def render_ass(
         raise AppError("INVALID_MODE", f"ASS 不支持字幕输出模式：{mode}")
     source_style = "EN" if source_language == "en" else "JP"
     source_formatter = format_en_cue if source_style == "EN" else format_ja_cue
-    events: list[str] = []
+    source_events: list[str] = []
+    translation_events: list[str] = []
     exported = 0
     for idx, cue in enumerate(cues):
         start = _ass_timestamp(float(cue.get("start", 0.0)))
@@ -137,13 +138,16 @@ def render_ass(
         )
         if mode == "zh":
             if translation:
-                events.append(f"Dialogue: 0,{start},{end},CN,,0,0,0,,{_ass_text(translation)}")
+                translation_events.append(f"Dialogue: 0,{start},{end},CN,,0,0,0,,{_ass_text(translation)}")
                 exported += 1
             continue
         if source:
-            events.append(f"Dialogue: 0,{start},{end},{source_style},,0,0,0,,{{\\an8}}{_ass_text(source)}")
+            source_events.append(f"Dialogue: 0,{start},{end},{source_style},,0,0,0,,{_ass_text(source)}")
         if translation:
-            events.append(f"Dialogue: 0,{start},{end},CN,,0,0,0,,{{\\an2}}{_ass_text(translation)}")
+            translation_events.append(f"Dialogue: 0,{start},{end},CN,,0,0,0,,{_ass_text(translation)}")
         if source or translation:
             exported += 1
+    # Keep source-language events together, followed by all Simplified Chinese events.
+    # Positioning is controlled by the user's JP/EN/CN ASS styles, not inline override tags.
+    events = source_events + translation_events
     return header + ("\n".join(events) + "\n" if events else ""), exported
