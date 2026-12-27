@@ -39,6 +39,7 @@ from llm.translator import SubtitleTranslator
 from pipeline.publisher import (
     export_verified_generation,
     extract_source_cues_from_archive,
+    load_verified_bilingual_archive,
     publish_job_outputs,
     verify_generation_dir,
 )
