@@ -53,7 +53,9 @@ from subtitles.srt import build_srt_and_bilingual_records
 from subtitles.zh_style import format_target_cue
 
 
-def test_moss_prompt_prioritizes_acoustic_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_moss_prompt_prioritizes_acoustic_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("ASR_MOSS_PROMPT", raising=False)
     monkeypatch.delenv("ASR_MOSS_HOTWORDS", raising=False)
 
