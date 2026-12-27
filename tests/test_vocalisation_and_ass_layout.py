@@ -8,12 +8,15 @@ def test_english_vocalisation_filter_removes_short_standalone_fillers() -> None:
     cues = [
         {"start": 0.0, "end": 0.2, "text": "Oh"},
         {"start": 0.4, "end": 0.7, "text": "Yeah yeah"},
+        {"start": 0.8, "end": 1.0, "text": "Yeaaah"},
         {"start": 1.0, "end": 1.3, "text": "I really like it"},
         {"start": 2.0, "end": 2.2, "text": "Good"},
         {"start": 3.0, "end": 3.2, "text": "No"},
+        {"start": 4.0, "end": 4.2, "text": "Oh こんにちは"},
     ]
     assert [cue["text"] for cue in filter_english_vocalisation_cues(cues)] == [
-        "I really like it"
+        "I really like it",
+        "Oh こんにちは",
     ]
 
 
