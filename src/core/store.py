@@ -521,7 +521,7 @@ class JobStore:
             reusable: dict[str, str] = {}
             for req, vpath, srt_path, srt_norm in planned:
                 active = self._conn.execute(
-                    "SELECT job_id, video_path, mode, target_lang, job_kind, source_generation_dir, status FROM jobs "
+                    "SELECT job_id, video_path, mode, target_lang, job_kind, source_generation_dir, recognition_mode, status FROM jobs "
                     f"WHERE output_srt_norm = ? AND status IN {_ACTIVE_SQL} LIMIT 1",
                     (srt_norm,),
                 ).fetchone()
