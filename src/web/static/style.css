@@ -1806,6 +1806,32 @@ textarea {
   gap: 10px;
 }
 
+.update-fork-warning {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning, var(--accent));
+  border-radius: 8px;
+  background: var(--bg-elevated, var(--bg-surface));
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.update-fork-warning strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+
+.update-fork-warning p {
+  margin: 0;
+}
+
+.update-fork-warning-note {
+  margin-top: 6px !important;
+  color: var(--text-muted);
+}
+
 .update-version {
   font-family: var(--font-mono);
   font-size: 12px;
