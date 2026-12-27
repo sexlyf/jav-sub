@@ -149,7 +149,7 @@ def test_web_api_settings_readiness_and_job_routes_over_asgi(tmp_path: Path) -> 
             assert saved["has_api_key"] is True
             assert saved["api_key_preview"] == "sk-a...5678"
             assert saved["filter_vocalisations"] is False
-            assert saved["translation_style"] == ""
+            assert saved["translation_style"] == "亲密对白直白撩人、色气且有情欲张力，多用地道成人字幕口语与自然语气词；日常剧情对话保持自然通顺。"
             assert saved["term_male"] == "肉棒"
             assert saved["term_female"] == "小穴"
             assert saved["custom_glossary"] == ""
