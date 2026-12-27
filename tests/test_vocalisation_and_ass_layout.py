@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from subtitles.ass import DEFAULT_ASS_TEMPLATE, render_ass
+from subtitles.english_vocalisation import filter_english_vocalisation_cues
+
+
+def test_english_vocalisation_filter_removes_short_standalone_fillers() -> None:
+    cues = [
+        {"start": 0.0, "end": 0.2, "text": "Oh"},
+        {"start": 0.4, "end": 0.7, "text": "Yeah yeah"},
+        {"start": 1.0, "end": 1.3, "text": "I really like it"},
+        {"start": 2.0, "end": 2.2, "text": "Good"},
+        {"start": 3.0, "end": 3.2, "text": "No"},
+    ]
+    assert [cue["text"] for cue in filter_english_vocalisation_cues(cues)] == [
+        "I really like it"
+    ]
+
+
+def test_english_vocalisation_filter_preserves_questions_and_split_sentence_fragments() -> None:
+    cues = [
+        {"start": 0.0, "end": 0.2, "text": "Oh?"},
+        {"start": 1.0, "end": 1.2, "text": "Yeah", "continues_into_next": True},
+        {"start": 1.2, "end": 1.5, "text": "I know", "continues_from_previous": True},
+    ]
+    assert filter_english_vocalisation_cues(cues) == cues
+
+
+def test_bilingual_ass_groups_source_before_translation_without_alignment_tags() -> None:
+    cues = [
+        {"start": 0.0, "end": 1.0, "text": "First"},
+        {"start": 1.0, "end": 2.0, "text": "Second"},
+    ]
+    rendered, count = render_ass(
+        cues,
+        ["第一句", "第二句"],
+        mode="bilingual",
+        source_language="en",
+        template=DEFAULT_ASS_TEMPLATE,
+    )
+    dialogue = [line for line in rendered.splitlines() if line.startswith("Dialogue:")]
+    assert [line.split(",", 9)[-1] for line in dialogue] == [
+        "First",
+        "Second",
+        "第一句",
+        "第二句",
+    ]
+    assert "{\\an2}" not in rendered
+    assert "{\\an8}" not in rendered
+    assert count == 2
