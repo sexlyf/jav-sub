@@ -620,10 +620,18 @@ def test_browser_e2e_interactive_clicks_sse_and_updater(
                     assert await _eval("Boolean(document.querySelector('.job-more-menu'))") is True
                     await _eval("document.querySelector('[data-menu-action=\"export-bilingual\"]').click()")
                     for _ in range(40):
-                        if (tmp_path / "sample-a.ass").is_file() and "おはよう\n早安" in (tmp_path / "sample-a.ass").read_text(encoding="utf-8"):
-                            break
+                        if (tmp_path / "sample-a.ass").is_file():
+                            ass_text = (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
+                            dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
+                            if any(line.endswith("おはよう") for line in dialogue_lines) and any(
+                                line.endswith("早安") for line in dialogue_lines
+                            ):
+                                break
                         await asyncio.sleep(0.05)
-                    assert "おはよう\n早安" in (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
+                    ass_text = (tmp_path / "sample-a.ass").read_text(encoding="utf-8")
+                    dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
+                    assert any(line.endswith("おはよう") for line in dialogue_lines)
+                    assert any(line.endswith("早安") for line in dialogue_lines)
 
                     save_as_dir = tmp_path / "e2e_save_as"
                     await _eval("document.querySelector('.job-more-btn').click()")
