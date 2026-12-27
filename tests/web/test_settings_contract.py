@@ -81,6 +81,18 @@ def test_every_byId_lookup_in_js_exists_in_index_html_and_no_emojis() -> None:
         assert banned_emoji not in html
 
 
+def test_update_modal_warns_that_software_update_reverts_to_official_build() -> None:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    warning_start = html.index('id="update-modal"')
+    warning_end = html.index('<!-- macOS Sheet-Style Storage & Cleanup Modal -->')
+    warning = html[warning_start:warning_end]
+
+    assert "非官方魔改版本提醒" in warning
+    assert "原作者的官方更新通道" in warning
+    assert "自定义功能和修改可能会被覆盖或移除" in warning
+    assert "语音识别模型更新不会将软件切换为官方版本" in warning
+
+
 def test_css_theme_tokens_meet_wcag_aa_contrast_and_cover_required_states() -> None:
     css = (STATIC_DIR / "style.css").read_text(encoding="utf-8")
     tokens = dict(re.findall(r"--([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})", css))
