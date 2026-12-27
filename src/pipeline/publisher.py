@@ -337,6 +337,7 @@ def reexport_from_generation(
             mode=mode,
             source_language=str(meta.get("source_language") or "ja"),
             template=ass_template,
+            filename=str(meta.get("filename") or target_srt_path.stem),
         )
     try:
         actual_dest = write_srt_with_policy(
@@ -454,6 +455,7 @@ def publish_job_outputs(
             mode=mode,
             source_language=source_language,
             template=ass_template,
+            filename=video_path.stem,
         )
     degraded_meta = (metadata or {}).get("asr_degraded_ranges")
     if (
@@ -501,6 +503,7 @@ def publish_job_outputs(
                 "mode": mode,
                 "target_lang": target_lang,
                 "cue_count": exported_cues,
+                "filename": stem,
                 **(metadata or {}),
             },
         )

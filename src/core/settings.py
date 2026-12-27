@@ -148,11 +148,11 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec(
         "OPENAI_COMPATIBILITY_BASE_URL",
         "text",
-        "https://openrouter.ai/api/v1",
+        "http://127.0.0.1:11434/v1",
         ui_writable=True,
     ),
     SettingSpec(
-        "LLM_MODEL_NAME", "text", "deepseek/deepseek-v4.1-flash-1214", ui_writable=True
+        "LLM_MODEL_NAME", "text", "hy-mt2-30b-apex:latest", ui_writable=True
     ),
     SettingSpec("LLM_TEMPERATURE", "float", "0.6", minimum=0.0, maximum=2.0),
     SettingSpec(
@@ -176,7 +176,7 @@ SETTINGS_SPECS: tuple[SettingSpec, ...] = (
     SettingSpec(
         "TRANSLATION_STYLE",
         "text",
-        "",
+        "亲密对白直白撩人、色气且有情欲张力，多用地道成人字幕口语与自然语气词；日常剧情对话保持自然通顺。",
         maximum=MAX_TRANSLATION_STYLE_CHARS,
         ui_writable=True,
     ),
