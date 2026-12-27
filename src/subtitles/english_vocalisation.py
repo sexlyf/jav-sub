@@ -32,7 +32,11 @@ def _is_filler_cue(text: str) -> bool:
         return False
     tokens = _tokens(cleaned)
     # Do not erase a cue containing any lexical word outside the explicit filler set.
-    return bool(tokens) and all(token in FILLER_TOKENS for token in tokens)
+    return bool(tokens) and all(
+        token in FILLER_TOKENS
+        or re.sub(r"(.)\\1+", r"\\1", token) in FILLER_TOKENS
+        for token in tokens
+    )
 
 
 def filter_english_vocalisation_cues(cues: list[dict[str, Any]]) -> list[dict[str, Any]]:
