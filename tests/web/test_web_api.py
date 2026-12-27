@@ -704,9 +704,9 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             r_bi = await client.post(f"/api/jobs/{done_id}/reexport", json={"mode": "bilingual", "output_dir": ""})
             assert r_bi.status_code == 200
             ass_text = (tmp_path / "sample-d.ass").read_text(encoding="utf-8")
-        dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
-        assert any(line.endswith("ありがとう") for line in dialogue_lines)
-        assert any(line.endswith("谢谢") for line in dialogue_lines)
+            dialogue_lines = [line for line in ass_text.splitlines() if line.startswith("Dialogue:")]
+            assert any(line.endswith("ありがとう") for line in dialogue_lines)
+            assert any(line.endswith("谢谢") for line in dialogue_lines)
 
             copy_dir = tmp_path / "saved_copy"
             r_ja = await client.post(f"/api/jobs/{done_id}/reexport", json={"mode": "ja_only", "output_dir": str(copy_dir)})
