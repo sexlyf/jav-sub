@@ -9,8 +9,8 @@ from typing import Any
 
 from subtitles.zh_style import is_chinese_target
 
-PROMPT_VERSION = "v4.2"
-LOCAL_PROMPT_VERSION = "hymt3-native-v2"
+PROMPT_VERSION = "v4.3"
+LOCAL_PROMPT_VERSION = "hymt3-native-v3"
 LOCAL_BATCH_DELIMITER = "###"
 LOCAL_SCENE_GAP_S = 15.0
 
@@ -57,6 +57,8 @@ _SYSTEM_PROMPT_FULL = (
     "上下文用于消歧与衔接；若提供【全片字幕 JSON】，可以检索较早或较晚的相关对白，不局限于当前字幕附近。"
     "重点核对反复出现的人名、称谓、人物身份、关系、事件及前后呼应，以判断说话人、听话对象、代词指向、被省略的主语或宾语，以及反讽、威胁、挑衅等语气。"
     "翻译前先还原对话中的人物与动作关系：分别判断说话人、听话对象、意图/欲望的主体、实际动作的实施者，以及动作承受者；不要把句子的语法主语、动作实施者和动作承受者混为一谈。"
+    "特别核对日语被动态及其变形：れる／られる、れろ／られろ等不能只按动词词干翻译；先判断动作是由谁实施、由谁承受，再翻译成中文。被动命令形要求听话者承受某个动作，不等于要求听话者主动实施该动作。"
+    "例如「打ち込まれろ」在被动语义成立时，是命令对方承受「打ち込む」这一动作，不能颠倒成主动的「快打进去吧」。中文可以按语境自然意译，但必须保留原文的施受方向。注意「られる」也可能表示可能或尊敬，须结合动词性质、助词和上下文判断，不要机械地一律译成被动。"
     "日语可能省略主句或从句中的主语、宾语、动作实施者及听话对象；若前后文、当前场景或已明确的动作关系足以确定，可在中文中补出必要的「我／你／他」及动作关系，即使日语原句没有逐字出现这些成分。"
     "不得默认省略的动作主体就是说话人，也不得默认就是听话人；尤其要区分「某人想做某动作」与「某人希望对方对自己做某动作」，并结合助词、谓语形态和场景判断。若证据不足，保留不确定表达，不要强行补全。"
     "同一场景中，若连续对白描述的是同一个对象或同一现象，应结合上下文保持核心词义和指代一致；不要把同一对象的同一状态随意换成不同概念。相同词语在不同对象或不同语境中则不必强行统一译法。"
@@ -483,6 +485,7 @@ def build_local_delimiter_messages(
             f"请将以下连续影视对白字幕准确翻译为自然{official_lang}口语。",
             "翻译前结合提供的连续对白判断说话人、听话对象、动作实施者和动作承受者；不要把语法主语与实际动作主体混为一谈。"
             "日语省略的主语、宾语或动作主体，在上下文足以确定时可以在中文中补出「我／你」以消除歧义；不得默认省略主体就是说话人或听话人，证据不足时不要擅自补全。",
+            "特别核对日语被动态及其变形（れる／られる、れろ／られろ等），先判断动作由谁实施、由谁承受。被动命令形要求对方承受动作，不是要求对方主动实施动作；例如「打ち込まれろ」不能颠倒成「快打进去吧」。但「られる」也可能表示可能或尊敬，必须结合动词性质和上下文判断，不要机械套用被动译法。",
             f"你必须在译文中保留等量的分隔符 `{delimiter}`，绝对不可遗漏、合并或改变该符号，并注意分隔符的位置，只输出翻译结果，不要额外解释。",
         ]
         if norm_style:
@@ -625,6 +628,7 @@ def build_local_single_messages(
                 f"请结合上下文对话场景，将下方【待翻译台词】翻译为自然的{official_lang}影视字幕口语。"
                 "翻译前判断说话人、听话对象、动作实施者和动作承受者，不要把语法主语与实际动作主体混为一谈。"
                 "日语省略的主语、宾语或动作主体，在上下文足以确定时可以在中文中补出「我／你」以消除歧义；不得默认省略主体就是说话人或听话人，证据不足时不要擅自补全。"
+                "特别核对日语被动态及其变形（れる／られる、れろ／られろ等），先判断动作由谁实施、由谁承受。被动命令形要求对方承受动作，不是要求对方主动实施动作；例如「打ち込まれろ」不能颠倒成「快打进去吧」。但「られる」也可能表示可能或尊敬，必须结合动词性质和上下文判断，不要机械套用被动译法。"
                 "注意按说话人的语气和真实含义意译（不要脱离语境按词典直译单个词），"
                 "只需要输出这一句的翻译结果，不要翻译上下文，不要额外解释。"
             ]
@@ -632,6 +636,7 @@ def build_local_single_messages(
             instr_lines = [
                 f"请将以下台词翻译为自然的{official_lang}影视字幕口语，只需要输出翻译后的结果，不要额外解释。"
                 "判断句中动作的实施者与承受者；不得仅凭省略形式默认动作主体是说话人或听话人。没有上下文依据时不要擅自补出「我／你」。"
+                "特别核对日语被动态及其命令形（れる／られる、れろ／られろ等），不能把要求对方承受动作的被动命令翻成要求对方主动实施动作；例如「打ち込まれろ」不能颠倒成「快打进去吧」。同时结合语境区分被动、可能和尊敬用法。"
             ]
         if norm_style:
             instr_lines.append(f"注意翻译的风格要严格符合【{norm_style}】。")
@@ -662,11 +667,13 @@ def build_local_single_messages(
             instr_lines = [
                 f"Taking the dialogue context into consideration, translate [Target Line] into natural spoken {official_lang} subtitles. "
                 "Translate idiomatically based on tone and intent rather than literally word-for-word. "
+                "Preserve Japanese voice and argument direction: distinguish who performs an action from who receives or undergoes it. In particular, do not turn a passive imperative into an active command; infer passive, potential, or honorific use of -rareru from the verb and context. "
                 "Output ONLY the translation of [Target Line] without translating the context or adding explanation."
             ]
         else:
             instr_lines = [
                 f"Translate the following dialogue line into natural spoken {official_lang} subtitles. "
+                "Preserve who performs an action and who receives it; do not turn a Japanese passive imperative into an active command. Distinguish passive, potential, and honorific uses of -rareru from context. "
                 "Output ONLY the translated result without any additional explanation."
             ]
         if norm_style:
