@@ -259,7 +259,8 @@ export function initSettingsController() {
     if (!translationSummaryTag) return;
     const filterOn = Boolean(filterVocCheckbox && filterVocCheckbox.checked);
     if (modeSel && modeSel.value === 'ja_only') {
-      translationSummaryTag.textContent = filterOn ? '仅原文 · 过滤' : '仅原文 · 已跳过';
+      const sourceLabel = activeModeSel && activeModeSel.value === 'en' ? '英文' : '日文';
+      translationSummaryTag.textContent = filterOn ? `仅${sourceLabel} · 过滤` : `仅${sourceLabel} · 已跳过`;
       translationSummaryTag.dataset.on = filterOn ? 'on' : 'off';
       return;
     }
