@@ -148,6 +148,8 @@ def test_prompt_style_dynamic_terms_slash_glossary_and_cache_key() -> None:
     )
     assert "性器官" not in msgs_bare[0]["content"]
     assert "如实表达" in msgs_bare[0]["content"]
+    assert "较早或较晚的相关对白" in msgs_bare[0]["content"]
+    assert "只有全片台词中存在明确证据时" in msgs_bare[0]["content"]
 
     # Non-empty style relaxes tone lock in system prompt and appends gentle user instruction.
     msgs_styled = build_batch_messages(
@@ -159,6 +161,8 @@ def test_prompt_style_dynamic_terms_slash_glossary_and_cache_key() -> None:
         term_female="",
     )
     assert "如实表达" not in msgs_styled[0]["content"]
+    assert "风格要求只影响措辞" in msgs_styled[0]["content"]
+    assert "绝不能改变原文事实" in msgs_styled[0]["content"]
     assert "中文默认用词为「肉棒」" in msgs_styled[0]["content"]
     assert "小穴" not in msgs_styled[0]["content"]
     assert (
