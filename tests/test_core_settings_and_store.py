@@ -232,12 +232,14 @@ def test_store_prepare_retry_and_skip_recovery_when_peer_active(tmp_path: Path) 
                     target_lang="English",
                     backend="openai",
                     max_workers=2,
+                    recognition_mode="en",
                 )
             ]
         )
         jid = ids[0]
         run1 = store.start_run(jid)
         assert run1 is not None
+        assert run1["recognition_mode"] == "en"
 
         # Another instance opening the DB with recover_interrupted=False leaves the running job untouched.
         peer = JobStore(db_path, recover_interrupted=False)
@@ -262,6 +264,7 @@ def test_store_prepare_retry_and_skip_recovery_when_peer_active(tmp_path: Path) 
         assert retried_export["target_lang"] == "English"
         assert retried_export["max_workers"] == 2
         assert retried_export["generation_dir"] == str(tmp_path / "gen_en")
+        assert retried_export["recognition_mode"] == "en"
 
         # Regular failed retry adopts updated settings and drops any stale generation directory.
         run2 = store.start_run(jid)
@@ -280,6 +283,7 @@ def test_store_prepare_retry_and_skip_recovery_when_peer_active(tmp_path: Path) 
         assert retried_full["target_lang"] == "简体中文"
         assert retried_full["max_workers"] == 6
         assert retried_full["generation_dir"] == ""
+        assert retried_full["recognition_mode"] == "en"
     finally:
         store.close()
 
@@ -354,9 +358,9 @@ def test_store_queue_order_migration_move_next_and_atomic_claim(tmp_path: Path) 
     try:
         # Paused rows survive restart recovery untouched and keep ascending queue_order backfill.
         listed, _, _ = store1.list_jobs()
-        assert [(j["id"], j["status"], j["queue_order"]) for j in listed] == [
-            ("old1", "paused", 1),
-            ("old2", "paused", 2),
+        assert [(j["id"], j["status"], j["queue_order"], j["recognition_mode"]) for j in listed] == [
+            ("old1", "paused", 1, "ja"),
+            ("old2", "paused", 2, "ja"),
         ]
         # Submit a third job while paused (paused=None auto-follows paused state), then promote it to front.
         v3 = tmp_path / "sample-c.mp4"
@@ -468,7 +472,11 @@ def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_pat
     ws = WorkspacePaths(tmp_path / "mode_app")
     ws.ensure_runtime_dirs()
     ws.config_file.write_text(
-        json.dumps({"TRANSLATION_STYLE": "日语模式风格", "LLM_MODEL_NAME": "shared-model"}),
+        json.dumps({
+            "TRANSLATION_STYLE": "日语模式风格",
+            "LLM_MODEL_NAME": "shared-model",
+            "SUBTITLE_FILTER_VOCALISATIONS": "1",
+        }),
         encoding="utf-8",
     )
 
@@ -480,7 +488,7 @@ def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_pat
     assert mgr.current().raw("ASR_MODEL_FILE") == "MOSS-Transcribe-Diarize-F16.gguf"
     assert mgr.current().raw("ASR_MMPROJ_FILE") == "mmproj-MOSS-Transcribe-Diarize-F16.gguf"
     assert mgr.current().translation_style == "日语模式风格"
-    mgr.save({"TRANSLATION_STYLE": "英文模式风格"})
+    mgr.save({"TRANSLATION_STYLE": "英文模式风格", "SUBTITLE_FILTER_VOCALISATIONS": "0"})
 
     mgr.switch_mode("anime")
     assert mgr.active_mode == "anime"
@@ -492,6 +500,10 @@ def test_language_modes_keep_independent_full_configs_and_model_defaults(tmp_pat
     mgr.switch_mode("en")
     assert mgr.current().translation_style == "英文模式风格"
     assert mgr.current().raw("LLM_MODEL_NAME") == "shared-model"
+    assert mgr.current().filter_vocalisations is False
+    assert mgr.snapshot_for_mode("ja").filter_vocalisations is True
+    assert mgr.snapshot_for_mode("anime").filter_vocalisations is True
+    assert mgr.current_with_mode()[0] == "en"
 
     reloaded = SettingsManager(ws)
     assert reloaded.active_mode == "en"

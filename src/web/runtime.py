@@ -299,8 +299,8 @@ class WebRuntime:
         output_dir: str = "",
     ) -> dict[str, Any]:
         """Inspect disk, batch, and active-queue output collisions using the shared output planner."""
-        snap = self.settings.current()
-        source_language = "en" if self.settings.active_mode == "en" else "ja"
+        recognition_mode, snap = self.settings.current_with_mode()
+        source_language = "en" if recognition_mode == "en" else "ja"
         plans = plan_batch_outputs(
             input_paths,
             mode=mode,
@@ -350,13 +350,13 @@ class WebRuntime:
         if strategy not in VALID_ON_EXISTS:
             raise ValueError(f"无效的已有字幕处理策略：{on_exists}")
 
-        snap = self.settings.current()
+        recognition_mode, snap = self.settings.current_with_mode()
         resolved_inputs = [Path(raw_p).expanduser().resolve() for raw_p in input_paths]
         for p in resolved_inputs:
             if p.suffix.lower() in SUBTITLE_EXTENSIONS and mode == "ja_only":
                 raise AppError("INVALID_MODE", "导入日文 SRT 仅支持翻译导出（译文或双语模式），无法选择仅日文。")
 
-        source_language = "en" if self.settings.active_mode == "en" else "ja"
+        source_language = "en" if recognition_mode == "en" else "ja"
         plans = plan_batch_outputs(
             resolved_inputs,
             mode=mode,
@@ -382,6 +382,7 @@ class WebRuntime:
                     mode=mode,
                     target_lang=snap.target_lang,
                     backend=snap.translation_backend,
+                    recognition_mode=recognition_mode,
                     max_workers=max_workers,
                     job_kind=item.job_kind,
                     explicit_output_srt=explicit_out,
@@ -642,7 +643,7 @@ class WebRuntime:
         if eff_mode not in ("zh", "bilingual"):
             raise AppError("INVALID_MODE", "重新翻译仅支持译文或双语模式。")
 
-        snap = self.settings.current()
+        recognition_mode, snap = self.settings.current_with_mode()
         orig_video = Path(job["video_path"]).expanduser().resolve()
         orig_out = Path(job["output_path"]).expanduser().resolve()
         orig_out_dir = str(job.get("output_dir") or "").strip()
@@ -703,6 +704,7 @@ class WebRuntime:
             mode=eff_mode,
             target_lang=snap.target_lang,
             backend=snap.translation_backend,
+            recognition_mode=recognition_mode,
             max_workers=int(snap.get("TRANSLATION_MAX_WORKERS", 4)),
             job_kind="retranslate",
             source_generation_dir=gen_str,

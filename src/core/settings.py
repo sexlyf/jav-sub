@@ -521,12 +521,15 @@ class SettingsManager:
         with self._lock:
             return self._active_mode
 
+    @staticmethod
+    def _config_file_for_mode(paths: WorkspacePaths, mode: str) -> Path:
+        if mode == "ja":
+            return paths.config_file
+        return paths.config_dir / f"config-{mode}.json"
+
     @property
     def config_file(self) -> Path:
-        if self._active_mode == "ja":
-            return self.paths.config_file
-        suffix = "en" if self._active_mode == "en" else "anime"
-        return self.paths.config_dir / f"config-{suffix}.json"
+        return self._config_file_for_mode(self.paths, self._active_mode)
 
     def _read_active_mode(self) -> str:
         path = self.paths.config_dir / "active-mode.json"
@@ -565,6 +568,27 @@ class SettingsManager:
     def current(self) -> ConfigSnapshot:
         with self._lock:
             return self._snapshot
+
+    def current_with_mode(self) -> tuple[str, ConfigSnapshot]:
+        """Return the active recognition mode and its snapshot under one lock."""
+        with self._lock:
+            return self._active_mode, self._snapshot
+
+    def snapshot_for_mode(self, mode: str) -> ConfigSnapshot:
+        """Load a mode's persisted settings without changing the active mode or process environment."""
+        if mode not in self.VALID_MODES:
+            raise ValueError(f"不支持的识别模式：{mode}")
+        with self._lock:
+            cfg = self._config_file_for_mode(self.paths, mode)
+            file_values, _err = self._read_config_file_for(cfg)
+            merged = dict(DEFAULT_SETTINGS)
+            merged.update(self.MODE_MODEL_DEFAULTS[mode])
+            merged.update(file_values)
+            for key in self._process_env_keys:
+                if key in os.environ:
+                    merged[key] = os.environ[key]
+            resolved, issues = evaluate_settings(merged)
+            return ConfigSnapshot(merged, resolved, issues)
 
     def reload(self) -> ConfigSnapshot:
         with self._lock:

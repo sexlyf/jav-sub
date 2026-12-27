@@ -274,6 +274,7 @@ class NewJobRequest:
     source_generation_dir: str = ""
     explicit_output_srt: str = ""
     on_exists: str = "overwrite"  # overwrite | skip | rename
+    recognition_mode: str = "ja"  # ja | en | anime; captured when the job is submitted
 
 
 class JobStore:
@@ -335,6 +336,7 @@ class JobStore:
                     output_srt_path TEXT NOT NULL,
                     output_srt_norm TEXT NOT NULL,
                     mode TEXT NOT NULL,
+                    recognition_mode TEXT NOT NULL DEFAULT 'ja',
                     target_lang TEXT NOT NULL,
                     backend TEXT NOT NULL,
                     max_workers INTEGER NOT NULL DEFAULT 4,
@@ -371,6 +373,10 @@ class JobStore:
                 cols = {str(r["name"]) for r in self._conn.execute("PRAGMA table_info(jobs)")}
                 if "duration_s" not in cols:
                     self._conn.execute("ALTER TABLE jobs ADD COLUMN duration_s REAL")
+                if "recognition_mode" not in cols:
+                    self._conn.execute(
+                        "ALTER TABLE jobs ADD COLUMN recognition_mode TEXT NOT NULL DEFAULT 'ja'"
+                    )
                 if "job_kind" not in cols:
                     self._conn.execute("ALTER TABLE jobs ADD COLUMN job_kind TEXT NOT NULL DEFAULT 'video'")
                 if "source_generation_dir" not in cols:
@@ -482,7 +488,7 @@ class JobStore:
             return ([], [], self.current_revision())
 
         planned: list[tuple[NewJobRequest, Path, Path, str]] = []
-        seen_batch: dict[str, tuple[str, str, str, str, str]] = {}
+        seen_batch: dict[str, tuple[str, str, str, str, str, str]] = {}
         for req in requests:
             vpath = Path(req.video_path).expanduser().resolve()
             explicit = str(req.explicit_output_srt or "").strip()
@@ -498,7 +504,14 @@ class JobStore:
                 )
             )
             srt_norm = str(srt_path).lower()
-            ident = (str(vpath).lower(), req.mode, req.target_lang, req.job_kind, str(req.source_generation_dir or ""))
+            ident = (
+                str(vpath).lower(),
+                req.mode,
+                req.target_lang,
+                req.job_kind,
+                str(req.source_generation_dir or ""),
+                req.recognition_mode,
+            )
             if srt_norm in seen_batch and seen_batch[srt_norm] != ident:
                 raise OutputConflictError(str(srt_path), existing_job_id=None)
             seen_batch[srt_norm] = ident
@@ -519,6 +532,7 @@ class JobStore:
                         and active["target_lang"] == req.target_lang
                         and str(active["job_kind"] or "video") == str(req.job_kind or "video")
                         and str(active["source_generation_dir"] or "") == str(req.source_generation_dir or "")
+                        and str(active["recognition_mode"] or "ja") == req.recognition_mode
                         and active["status"] != "cancelling"
                     )
                     if not same_spec:
@@ -543,10 +557,10 @@ class JobStore:
                 self._conn.execute(
                     "INSERT INTO jobs("
                     "job_id, run_id, status, video_path, video_name, output_dir, output_srt_path, output_srt_norm, "
-                    "mode, target_lang, backend, max_workers, stage, stage_label, progress_pct, done_units, total_units, "
+                    "mode, recognition_mode, target_lang, backend, max_workers, stage, stage_label, progress_pct, done_units, total_units, "
                     "subtitle_cue_count, error_code, error_message, generation_dir, job_kind, source_generation_dir, explicit_output_srt, on_exists, "
                     "queue_order, created_at, updated_at, revision"
-                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, 0, 0, NULL, '', '', '', ?, ?, ?, ?, ?, ?, ?, ?)",
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, 0, 0, NULL, '', '', '', ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         jid,
                         uuid.uuid4().hex[:12],
@@ -557,6 +571,7 @@ class JobStore:
                         str(srt_path),
                         srt_norm,
                         req.mode,
+                        req.recognition_mode,
                         req.target_lang,
                         req.backend,
                         max(1, int(req.max_workers)),
@@ -1118,6 +1133,7 @@ class JobStore:
             "output_dir": str(row["output_dir"]),
             "output_path": str(row["output_srt_path"]),
             "mode": str(row["mode"]),
+            "recognition_mode": str(row["recognition_mode"] or "ja"),
             "target_lang": str(row["target_lang"]),
             "backend": str(row["backend"]),
             "max_workers": int(row["max_workers"]),

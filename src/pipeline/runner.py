@@ -133,7 +133,8 @@ class PipelineRunner:
                 protected.add(str(video_path.expanduser().resolve()).lower())
             return protected
 
-        snapshot: ConfigSnapshot = self.settings.current().with_overrides(
+        recognition_mode = str(job.get("recognition_mode") or "ja")
+        snapshot: ConfigSnapshot = self.settings.snapshot_for_mode(recognition_mode).with_overrides(
             TRANSLATION_BACKEND=job["backend"],
             TARGET_LANG=job["target_lang"],
             TRANSLATION_MAX_WORKERS=job["max_workers"],
@@ -271,7 +272,7 @@ class PipelineRunner:
                         duration_s=elapsed,
                     )
 
-            source_language = "en" if str(snapshot.raw("ASR_MODEL_REPO", "")).lower().startswith("mrom1/") else "ja"
+            source_language = "en" if recognition_mode == "en" else "ja"
             if job_kind == "retranslate" and source_gen_str:
                 _source_manifest, source_archive = load_verified_bilingual_archive(Path(source_gen_str))
                 source_meta = source_archive.get("metadata") if isinstance(source_archive.get("metadata"), dict) else {}
@@ -295,7 +296,7 @@ class PipelineRunner:
                 if isinstance(orig_meta.get("asr_degraded_ranges"), list) and orig_meta["asr_degraded_ranges"]:
                     publish_meta["asr_degraded_ranges"] = orig_meta["asr_degraded_ranges"]
                 publish_meta["source_generation_dir"] = source_gen_str
-                _log(f"已从历史归档读取 {len(cues)} 条日文原文，准备按当前设置重新翻译")
+                _log(f"已从历史归档读取 {len(cues)} 条原文，准备按当前设置重新翻译")
             elif job_kind == "srt":
                 if skip_translation:
                     raise AppError("INVALID_MODE", "导入日文 SRT 仅支持翻译输出（译文或双语模式）。")
