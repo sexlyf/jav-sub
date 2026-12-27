@@ -59,9 +59,12 @@ def test_moss_prompt_prioritizes_acoustic_evidence(monkeypatch: pytest.MonkeyPat
 
     prompt = build_moss_prompt()
     assert "实际听到的日语语音" in prompt
-    assert "不要仅凭语法是否通顺" in prompt
-    assert "剧情背景" in prompt
-    assert "不要擅自补全、纠正或改写" in prompt
+    assert "实际音节" in prompt
+    assert "前后对白的语义进行消歧" in prompt
+    assert "发音上都相符" in prompt
+    assert "语境只能帮助区分有音频依据的候选" in prompt
+    assert "不能仅凭剧情" in prompt
+    assert "不要猜测" in prompt
     assert "起始时间戳" in prompt
 
     custom = build_moss_prompt("自定义转写要求", "作品名")
