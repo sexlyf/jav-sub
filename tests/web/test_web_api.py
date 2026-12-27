@@ -773,7 +773,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
                     for jid in r_ren_dup.json()["ids"]
                 ]
             )
-            assert dup_outs == ["dup.1.srt", "dup.srt"]
+            assert dup_outs == ["dup.1.ass", "dup.ass"]
 
             # 7. Audit P0-3: Renamed SRT job keeps `sample-y.1.ass` on same-mode re-export & retranslate,
             # save-as avoids clobbering existing files, and active storage cleanup blocks reexport (409).
@@ -808,7 +808,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             assert r_y_reexp.json()["output_name"] == "sample-y.1.ass"
             assert y_existing.read_text(encoding="utf-8") == "必须保留的手工字幕\n"
 
-            # Save-as into a directory that already contains `sample-y.srt` auto-numbers without overwriting.
+            # Save-as into a directory that already contains `sample-y.ass` auto-numbers without overwriting.
             save_conflict_dir = tmp_path / "save_conflict"
             save_conflict_dir.mkdir()
             (save_conflict_dir / "sample-y.ass").write_text("已有外部字幕\n", encoding="utf-8")
@@ -818,7 +818,7 @@ def test_web_api_preflight_conflict_strategies_reexport_retranslate_and_srt_impo
             )
             assert r_y_saveas.status_code == 200
             assert r_y_saveas.json()["output_name"] == "sample-y.1.ass"
-            assert (save_conflict_dir / "sample-y.srt").read_text(encoding="utf-8") == "已有外部字幕\n"
+            assert (save_conflict_dir / "sample-y.ass").read_text(encoding="utf-8") == "已有外部字幕\n"
 
             # Retranslate preserves `sample-y.1.ass` and never targets `sample-y.ass`.
             r_y_rt = await client.post(f"/api/jobs/{y_id}/retranslate", json={"mode": ""})
@@ -889,7 +889,7 @@ def test_web_api_job_subtitles_and_generation_id_contract(tmp_path: Path) -> Non
                 job_id=jid,
                 run_id=orig_run_id,
                 video_path=v1,
-                target_srt_path=tmp_path / "sample-a.srt",
+                target_srt_path=tmp_path / "sample-a.ass",
                 mode="zh",
                 target_lang="简体中文",
                 cues=[
