@@ -20,7 +20,7 @@ MIN_REPEAT_TOKENS = 2
 
 
 def _tokens(text: str) -> list[str]:
-    return [re.sub(r"(.)\1+", r"\1", m.group(0).lower()) for m in TOKEN_RE.finditer(str(text or ""))]
+    return [m.group(0).lower() for m in TOKEN_RE.finditer(str(text or ""))]
 
 
 def _is_filler_cue(text: str) -> bool:
@@ -34,7 +34,7 @@ def _is_filler_cue(text: str) -> bool:
     # Do not erase a cue containing any lexical word outside the explicit filler set.
     return bool(tokens) and all(
         token in FILLER_TOKENS
-        or re.sub(r"(.)\\1+", r"\\1", token) in FILLER_TOKENS
+        or re.sub(r"(.)\1+", r"\1", token) in FILLER_TOKENS
         for token in tokens
     )
 
