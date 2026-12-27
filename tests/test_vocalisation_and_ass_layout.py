@@ -91,3 +91,38 @@ def test_dmzj_default_template_preserves_styles_and_expands_filename() -> None:
     assert ",1,2,0,2,10,10,10,134" in zh_rendered
     assert "Style: JP,MS Gothic,38," in zh_rendered
     assert "Style: EN,Arial,42," in zh_rendered
+
+
+
+def test_custom_ass_template_is_preserved_except_chinese_only_margin() -> None:
+    custom_template = DEFAULT_ASS_TEMPLATE.replace(
+        "Style: CN,楷体,60,&H00FFFFFF,&HF0000000,&H00000000,&H30000000,-1,0,0,0,100,100,0,0,1,2,0,2,10,10,55,134",
+        "Style: CN,楷体,60,&H00FFFFFF,&HF0000000,&H00000000,&H30000000,-1,0,0,0,100,100,0,0,1,2,0,2,10,10,77,134",
+    )
+    cues = [{"start": 0.0, "end": 1.0, "text": "Hello"}]
+
+    bilingual, _ = render_ass(
+        cues,
+        ["你好"],
+        mode="bilingual",
+        source_language="en",
+        template=custom_template,
+        filename="custom-video",
+    )
+    assert "Title: custom-video" in bilingual
+    assert "Original Script: custom-video" in bilingual
+    assert ",1,2,0,2,10,10,77,134" in bilingual
+
+    chinese_only, _ = render_ass(
+        cues,
+        ["你好"],
+        mode="zh",
+        source_language="en",
+        template=custom_template,
+        filename="custom-video",
+    )
+    assert "Title: custom-video" in chinese_only
+    assert "Original Script: custom-video" in chinese_only
+    assert ",1,2,0,2,10,10,10,134" in chinese_only
+    assert "Style: JP,MS Gothic,38," in chinese_only
+    assert "Style: EN,Arial,42," in chinese_only
