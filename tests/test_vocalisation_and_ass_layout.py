@@ -54,8 +54,9 @@ def test_bilingual_ass_groups_source_before_translation_without_alignment_tags()
     ]
     assert "{\\an2}" not in rendered
     assert "{\\an8}" not in rendered
-    assert "Style: JP," in rendered and ",2,2,8,10,10,10,1" in rendered
-    assert "Style: EN," in rendered and ",2,2,8,10,10,10,1" in rendered
+    assert "Style: JP,MS Gothic,38," in rendered
+    assert "Style: EN,Arial,42," in rendered
+    assert ",1,1.5,0,2,10,10,10,134" in rendered
     assert count == 2
 
 
